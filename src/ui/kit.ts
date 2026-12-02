@@ -185,10 +185,16 @@ function sheetDrag(dlg: HTMLDialogElement): () => void {
   };
 }
 
+/** Bumped on every close so a late timer from an earlier close never closes a dialog opened after it. */
+let closeGen = 0;
+
 export function closeDialog(immediate = false) {
   const dlg = $<HTMLDialogElement>('#dialog')!;
   if (!dlg.open) return;
+  if (!immediate && dlg.classList.contains('closing')) return;
+  const gen = ++closeGen;
   const finish = () => {
+    if (gen !== closeGen || !dlg.open) return;
     dlg.classList.remove('closing');
     dlg.style.transform = '';
     dlg.close();
@@ -199,7 +205,8 @@ export function closeDialog(immediate = false) {
   };
   if (immediate || reducedMotion()) return finish();
   dlg.classList.add('closing');
-  setTimeout(finish, 190);
+  // Let the closing animation play to the end (it differs between the centred dialog and the mobile sheet).
+  setTimeout(finish, (parseFloat(getComputedStyle(dlg).animationDuration) || 0) * 1000);
 }
 
 export const dialogShell = (o: { title: string; sub?: string; body?: string; foot?: string }) =>

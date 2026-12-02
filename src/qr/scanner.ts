@@ -112,6 +112,13 @@ export function openScanner(o: { title: string; sub: string; hint?: string; onCo
     }
   }
 
+  /** The camera turns off while the app is in the background and comes back when it returns. */
+  function onVisibility() {
+    if (closed) return;
+    if (document.visibilityState === 'hidden') stop();
+    else if (!stream) void start();
+  }
+
   function stop() {
     cancelAnimationFrame(raf);
     stream?.getTracks().forEach(t => t.stop());
@@ -123,6 +130,7 @@ export function openScanner(o: { title: string; sub: string; hint?: string; onCo
     html: dialogShell({ title: o.title, sub: o.sub, body }),
     onOpen: d => {
       void start();
+      document.addEventListener('visibilitychange', onVisibility);
       $('#scan-flip', d)!.addEventListener('click', () => { facing = facing === 'environment' ? 'user' : 'environment'; void start(); });
       $('#scan-paste', d)!.addEventListener('submit', e => {
         e.preventDefault();
@@ -140,6 +148,6 @@ export function openScanner(o: { title: string; sub: string; hint?: string; onCo
         } catch { setMessage('That photo could not be read.'); }
       });
     },
-    onClose: () => { closed = true; stop(); },
+    onClose: () => { closed = true; stop(); document.removeEventListener('visibilitychange', onVisibility); },
   });
 }

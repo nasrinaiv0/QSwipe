@@ -1,11 +1,13 @@
 import { bus } from '../bus';
 import { parseBackup } from '../core/data';
 import { canAccess, FEATURES, isoDate, PRESETS, requiredLevel, shiftLabel } from '../core/model';
-import type { Preset, Settings, Titles } from '../core/types';
+import type { Person, Preset, Settings, Titles } from '../core/types';
 import { applyAppearance, SHORTCUTS } from '../shell';
 import * as S from '../state/store';
-import { $, confirmDialog, download, esc, icon, lockedPanel, plural, toast, withTransition } from '../ui/kit';
+import { MIN_PASSWORD } from '../core/account';
+import { $, avatar, closeDialog, confirmDialog, dialogShell, download, esc, icon, lockedPanel, openDialog, plural, toast, withTransition } from '../ui/kit';
 import { field, options, pageHead, type View } from './common';
+import { passwordField, watchCapsLock } from './signin';
 
 const SECTIONS: [string, string, string, string?][] = [
   ['appearance', 'Appearance', 'palette'], ['attendance', 'Attendance', 'hand'], ['workspace', 'Workspace', 'building', 'settings.workspace'],
@@ -21,6 +23,53 @@ function seg<K extends keyof Settings>(key: K, items: [Settings[K], string][]) {
   return `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-action="set" data-key="${key}" data-value="${String(v)}" aria-pressed="${S.settings()[key] === v}">${esc(l)}</button>`).join('')}</div>`;
 }
 const toggle = (key: keyof Settings, label: string) => `<label class="switch"><input type="checkbox" data-change="set-bool" data-key="${key}" ${S.settings()[key] ? 'checked' : ''} aria-label="${esc(label)}"><span></span></label>`;
+
+function accountSec() {
+  const head = `<div class="card-head"><h2>${icon('user')}Account</h2></div>`;
+  if (S.isDemo()) return `<section class="card">${head}${setting('Demo', 'Sample data for this tab only. Nothing here is saved.', `<button class="btn" type="button" data-action="demo-exit">${icon('logout')}Exit demo</button>`)}</section>`;
+  const a = S.account();
+  const since = a?.createdAt ? `On this device since ${new Date(a.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'On this device';
+  return `<section class="card">${head}
+    ${setting(a?.name ?? 'Account', since, `<span class="pill">${S.isRemembered() ? 'Stays signed in' : `Locks after ${S.AUTO_LOCK_MINUTES} min away`}</span>`)}
+    ${setting('Password', 'Hashed on this device and never sent anywhere.', `<button class="btn" type="button" data-action="pw-change">${icon('key')}Change</button>`)}
+    ${setting('Sign out', 'Your data stays on this device.', `<button class="btn" type="button" data-action="sign-out">${icon('logout')}Sign out</button>`)}
+  </section>`;
+}
+
+/** iOS-style account row above the sections: avatar, name and what lives there. */
+function accountCard(current: boolean) {
+  const name = S.isDemo() ? 'Demo' : S.account()?.name ?? 'Account';
+  return `<a class="settings-account" href="#/settings/account" ${current ? 'aria-current="true"' : ''}>${avatar({ id: 'account', name } as Person, '', { round: true })}<span class="grow"><strong class="truncate">${esc(name)}</strong><small class="truncate">${S.isDemo() ? 'Sample data · Exit demo' : 'Password · Sign out'}</small></span>${icon('chevronRight')}</a>`;
+}
+
+function changePasswordDialog() {
+  openDialog({
+    label: 'Change password',
+    html: dialogShell({
+      title: 'Change password',
+      body: `<form class="stack" id="pw-form" novalidate>${passwordField('pw-cur', 'Current password', 'current-password')}${passwordField('pw-new', 'New password', 'new-password')}${passwordField('pw-new2', 'Confirm new password', 'new-password')}<p class="form-error" id="pw-error" role="alert"></p></form>`,
+      foot: `<button class="btn ghost" type="button" data-action="dialog-close">Cancel</button><button class="btn primary" type="submit" form="pw-form" id="pw-save"><span class="btn-spinner" aria-hidden="true"></span><span class="btn-label">Change password</span></button>`,
+    }),
+    onOpen: d => {
+      watchCapsLock(d);
+      $<HTMLInputElement>('#pw-cur', d)!.focus();
+      $<HTMLFormElement>('#pw-form', d)!.addEventListener('submit', async e => {
+        e.preventDefault();
+        const v = (id: string) => $<HTMLInputElement>(id, d)!.value, err = $('#pw-error', d)!, btn = $<HTMLButtonElement>('#pw-save', d)!;
+        if (btn.disabled) return;
+        if (v('#pw-new').length < MIN_PASSWORD) { err.textContent = `Use at least ${MIN_PASSWORD} characters.`; return; }
+        if (v('#pw-new') !== v('#pw-new2')) { err.textContent = 'The new passwords do not match.'; return; }
+        err.textContent = '';
+        btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+        const problem = await S.changePassword(v('#pw-cur'), v('#pw-new')).catch((x: unknown) => (x instanceof Error ? x.message : 'Something went wrong.'));
+        btn.disabled = false; btn.removeAttribute('aria-busy');
+        if (problem) { err.textContent = problem; $<HTMLInputElement>('#pw-cur', d)!.select(); return; }
+        closeDialog();
+        toast('Password changed', { icon: 'check' });
+      });
+    },
+  });
+}
 
 function appearance() {
   const s = S.settings();
@@ -102,13 +151,14 @@ let days: number[] | null = null;
 
 export const settingsView: View = {
   render(sub) {
-    const id = SECTIONS.some(s => s[0] === sub) ? sub : 'appearance';
+    const id = sub === 'account' || SECTIONS.some(s => s[0] === sub) ? sub : 'appearance';
     if (id !== 'workspace') days = null;
-    const body = id === 'appearance' ? appearance() : id === 'attendance' ? attendanceSec() : id === 'workspace' ? workspace() : id === 'access' ? access() : id === 'data' ? data() : about();
+    const body = id === 'account' ? accountSec() : id === 'appearance' ? appearance() : id === 'attendance' ? attendanceSec() : id === 'workspace' ? workspace() : id === 'access' ? access() : id === 'data' ? data() : about();
     return `${pageHead({ title: 'Settings' })}
-      <div class="settings-layout"><nav class="settings-nav" aria-label="Settings sections">${SECTIONS.map(([k, l, ic, req]) => `<a href="#/settings/${k}" ${k === id ? 'aria-current="true"' : ''}>${icon(ic)}${l}${req && !S.can(req) ? icon('lock', 'lock') : ''}</a>`).join('')}</nav><div class="stack loose">${body}</div></div>`;
+      <div class="settings-layout"><div class="settings-side">${accountCard(id === 'account')}<nav class="settings-nav" aria-label="Settings sections">${SECTIONS.map(([k, l, ic, req]) => `<a href="#/settings/${k}" ${k === id ? 'aria-current="true"' : ''}>${icon(ic)}${l}${req && !S.can(req) ? icon('lock', 'lock') : ''}</a>`).join('')}</nav></div><div class="stack loose">${body}</div></div>`;
   },
   actions: {
+    'pw-change': () => changePasswordDialog(),
     set: el => {
       const key = el.dataset.key as keyof Settings, raw = el.dataset.value!;
       S.updateSettings({ [key]: /^\d+$/.test(raw) ? Number(raw) : raw } as Partial<Settings>);

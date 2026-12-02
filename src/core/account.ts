@@ -5,7 +5,8 @@
 
 export interface LocalAccount { name: string; salt: string; hash: string; iterations: number; createdAt: number }
 
-export const ITERATIONS = 210_000;
+/** OWASP 2023 guidance for PBKDF2-HMAC-SHA256. Older accounts are re-hashed at their next sign-in. */
+export const ITERATIONS = 600_000;
 export const MIN_PASSWORD = 6;
 
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -32,6 +33,29 @@ export async function verifyPassword(account: LocalAccount, password: string): P
   let diff = 0;
   for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ account.hash.charCodeAt(i);
   return diff === 0;
+}
+
+/** Re-derives the stored key with the current iteration count (keeps the name and creation time). */
+export async function rehash(account: LocalAccount, password: string, iterations = ITERATIONS): Promise<LocalAccount> {
+  const fresh = await createAccount(account.name, password, iterations);
+  return { ...fresh, createdAt: account.createdAt };
+}
+
+/* Wrong-password throttling: a few free tries, then a lockout that doubles each time (30 s up to 15 min). */
+export interface Throttle { fails: number; until: number }
+export const FREE_TRIES = 5;
+const MAX_LOCK = 15 * 60_000;
+
+export function failedAttempt(t: Throttle, now: number): Throttle {
+  const fails = t.fails + 1, extra = fails - FREE_TRIES;
+  return { fails, until: extra >= 0 ? now + Math.min(MAX_LOCK, 30_000 * 2 ** extra) : 0 };
+}
+export const lockedFor = (t: Throttle, now: number) => Math.max(0, Math.min(MAX_LOCK, t.until - now));
+export function sanitizeThrottle(input: unknown): Throttle {
+  const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const fails = Number.isInteger(o.fails) && (o.fails as number) > 0 ? Math.min(o.fails as number, 1000) : 0;
+  const until = typeof o.until === 'number' && Number.isFinite(o.until) && o.until > 0 ? o.until : 0;
+  return { fails, until };
 }
 
 export function sanitizeAccount(input: unknown): LocalAccount | undefined {

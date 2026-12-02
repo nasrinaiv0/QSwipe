@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0: Security hardening, sign-in polish, smoother sheets
+
+- **Stronger passwords at rest.** PBKDF2-SHA256 now uses 600,000 iterations (OWASP 2023). Accounts made with fewer are re-hashed with a new salt at their next sign-in.
+- **Wrong-password lockout.** Five free tries, then sign-in locks for 30 s, doubling each time up to 15 minutes. The button counts down. Wrong current passwords in *Change password* count too.
+- **Auto-lock.** Without *Keep me signed in*, QSwipe locks after 15 minutes in the background and says so when you return.
+- **Settings → Account.** An iOS-style account row sits above the settings sections. It shows the lock status, **Change password** (current, new, confirm) and **Sign out**. The Account sheet links to it as *Password & security*.
+- **Sign-in polish.**
+  - Show/hide password and a Caps Lock hint.
+  - *Confirm password* when creating the account.
+  - A spinner while the password is checked.
+  - A gentle shake on errors and a short staggered entrance. Reduced motion turns off the animations.
+- **Clickjacking guard.** The app no longer renders inside another site's frame. It shows a link to open it in its own tab instead.
+- **Camera privacy.** The QR scanner stops the camera while the app is hidden and restarts it on return.
+- **Smoother sheets and dialogs.** Closing now plays the full animation instead of cutting off at 190 ms. A late close timer can no longer close a dialog that opened right after.
+- **Typing multiplayer setup.** Character cards are wider, so the remove button no longer overlaps the character on phones.
+
 ## 0.9.0: Sign-in, demo mode, organised Account and Settings
 
 - **Sign-in before the app.** The first visit creates a local account (name and password, at least 6 characters); later visits ask for the password. Passwords are hashed with PBKDF2-SHA256 (210,000 iterations, random salt) through WebCrypto and compared in constant time. *Keep me signed in* is optional; otherwise the session ends with the tab. *Forgot password?* can only erase this device, because the account never leaves it.

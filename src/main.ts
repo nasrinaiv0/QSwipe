@@ -206,12 +206,26 @@ window.addEventListener('scroll', () => $('#topbar')?.classList.toggle('scrolled
 window.addEventListener('storage', e => { if (e.key === 'qswipe-v3') { S.load(); applyAppearance(); refresh({ shell: true }); } });
 window.addEventListener('pagehide', () => S.flush());
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') S.flush();
-  else if (S.session.today !== isoDate()) location.reload();
+  if (document.visibilityState === 'hidden') { S.flush(); S.noteHidden(); return; }
+  if (S.lockIfIdle()) {
+    closeDialog(true);
+    render(true);
+    toast(`Locked after ${S.AUTO_LOCK_MINUTES} minutes away`, { icon: 'lock' });
+  } else if (S.session.today !== isoDate()) location.reload();
 });
 document.addEventListener('qswipe:storage-error', () => toast('This browser could not save. Storage may be full or disabled.', { icon: 'alert', duration: 6000 }));
 
-S.load();
-applyAppearance();
-installRipple();
-onRoute();
+/** Clickjacking guard: the sign-in and attendance screens never run inside another site's frame. */
+function framedElsewhere() { try { return window.top !== window.self; } catch { return true; } }
+
+if (framedElsewhere()) {
+  const link = Object.assign(document.createElement('a'), { href: location.href, target: '_blank', rel: 'noopener noreferrer', className: 'btn primary', textContent: 'Open QSwipe in its own tab' });
+  const note = Object.assign(document.createElement('main'), { className: 'framed-note' });
+  note.append(link);
+  document.body.replaceChildren(note);
+} else {
+  S.load();
+  applyAppearance();
+  installRipple();
+  onRoute();
+}

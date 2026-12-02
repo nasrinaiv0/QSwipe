@@ -21,6 +21,7 @@ try {
     await page.goto(origin);
     await page.locator('#si-name').fill('Alex Rivera');
     await page.locator('#si-pass').fill('fictional-pass');
+    await page.locator('#si-pass2').fill('fictional-pass');
     await page.locator('form[data-submit=signin-submit] button[type=submit]').click();
     await page.locator('#ws-name').fill('Orion Team');
     await page.locator('#owner-name').fill('Alex Rivera');
