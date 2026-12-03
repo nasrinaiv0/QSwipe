@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {workforceCommand,executeWorkforce} from '../lib/staging/workforce.js';
 import {summarizeWorkforce} from '../public/staging/workforce.js';
-import handler from '../api/staging/workforce.js';
+import handler from '../lib/staging/endpoints/workforce.js';
 const id=n=>String(n).repeat(8)+'-1111-4111-8111-111111111111';
 const scope={workspaceId:id(1),unitId:id(2)},report={action:'report',...scope,fromDate:'2026-11-01',toDate:'2026-11-30'},cfg={origin:'https://aaaaaaaaaaaaaaaaaaaa.supabase.co',key:'fixture'};
 const row={sessionId:id(3),version:2,state:'completed',localStart:'2026-11-25T22:00',localEnd:'2026-11-26T06:00',timezone:'Asia/Manila',holiday:'special',planned:12,present:9,absent:1,excused:1,unmarked:1,mismatches:0};

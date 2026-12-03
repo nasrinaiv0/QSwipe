@@ -11,7 +11,7 @@ No commands in this document are authorized for a remote environment. This packa
 | --- | --- | --- |
 | 0 | docs/STAGING_PRIVILEGE_REMEDIATION_REVIEW.md | inspect public.rls_auto_enable event trigger, revoke only unintended client EXECUTE after DBA approval; preserve event trigger, verify advisors and DDL behavior; no blanket privilege changes |
 | 1 | supabase/migrations/20261123000000_qswipe_staging_identity_rbac.sql | fresh-stage-only; check Auth users, roles, membership/role/roster constraints, RLS AAL1/AAL2 and revocation |
-| 1b | supabase/staging/p0_p2_hardening.sql | forward-only P0–P2 hardening (AAL2 manager grants, active-unit scope, private roster predicate); the step-1 migration is never edited. Confirm qs_stg_private is not in PostgREST exposed schemas |
+| 1b | supabase/staging/p0_p2_hardening.sql | forward-only P0–P2 hardening (AAL2 manager grants, active-unit scope, private roster predicate); the step-1 migration is never edited. Confirm qs_stg_private is not in PostgREST exposed schemas. It runs in one transaction and deliberately has no IF [NOT] EXISTS: on a database that applied PR #7's pre-integration copy of the step-1 migration (already hardened) it aborts without changes; compare that database's schema with CI's before recording 1b as applied |
 | 2 | supabase/staging/p3_attendance.sql | p3_gate false, attendance session/current/pass/event tables; validate atomic marks, pass expiry/rotation/idempotency |
 | 3 | supabase/staging/p4_approvals.sql | p4_gate false, current version constraint widened, append-only request/decision tables; verify correction/replay chain |
 | 4 | supabase/staging/p5_workspace.sql | p5_gate false, bounded session discovery; test scope even with zero sessions |

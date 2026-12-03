@@ -43,12 +43,14 @@ export function createAttendanceAdapter({call,context,refresh,refreshReport,noti
  }
  function drawPass(data){
   const matrix=qrMatrix(data.qr),n=matrix.length;
-  if(!validToken(data.token)||!Number.isFinite(Date.parse(data.expiresAt))||Date.parse(data.expiresAt)<=Date.now())throw Error('INVALID_PASS');
+  // Time the pass from the server's remaining time, not by comparing its absolute expiry with this device's clock.
+  const ttl=Math.min(60000,Number.isFinite(data.expiresInMs)?data.expiresInMs:Date.parse(data.expiresAt)-Date.now());
+  if(!validToken(data.token)||!Number.isFinite(ttl)||ttl<=0)throw Error('INVALID_PASS');
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
   svg.setAttribute('viewBox',`-4 -4 ${n+8} ${n+8}`);svg.setAttribute('role','img');svg.setAttribute('aria-label','One-time attendance QR code');svg.setAttribute('shape-rendering','crispEdges');
   let d='';matrix.forEach((row,y)=>{for(let x=0;x<n;x++)if(row[x]==='1')d+=`M${x} ${y}h1v1h-1z`;});path.setAttribute('d',d);path.setAttribute('fill','#101814');svg.append(path);
-  $('#adapter-qr').replaceChildren(svg);$('#adapter-pass-token').value=data.token;$('#adapter-expiry').textContent='Expires '+new Date(data.expiresAt).toLocaleTimeString()+'. Show only to your authorized manager.';hide('#adapter-pass',false);
-  expiryTimer=setTimeout(()=>{clearPass();tell('Pass expired. Generate a new pass.');},Math.min(60000,Math.max(0,Date.parse(data.expiresAt)-Date.now())));
+  $('#adapter-qr').replaceChildren(svg);$('#adapter-pass-token').value=data.token;$('#adapter-expiry').textContent='Expires '+new Date(Date.now()+ttl).toLocaleTimeString()+'. Show only to your authorized manager.';hide('#adapter-pass',false);
+  expiryTimer=setTimeout(()=>{clearPass();tell('Pass expired. Generate a new pass.');},ttl);
  }
  async function issue(){
   const c=context();if(!enabled||!c?.own||c.version!==0||c.locked||busy||!navigator.onLine)return;

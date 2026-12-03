@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inboxParams,listInbox} from '../lib/staging/inbox.js';
-import handler from '../api/staging/inbox.js';
+import handler from '../lib/staging/endpoints/inbox.js';
 const id=n=>String(n).repeat(8)+'-1111-4111-8111-111111111111';
 const at='2026-11-24T01:00:00Z',params={p_workspace:id(1),p_before_at:null,p_before_id:null},cfg={origin:'https://aaaaaaaaaaaaaaaaaaaa.supabase.co',key:'fixture'},jwt='a'.repeat(80);
 const row={requestId:id(2),sessionId:id(3),rosterId:id(4),employee:'Fictional employee',baseVersion:1,currentVersion:2,originalStatus:'absent',proposedStatus:'present',reason:'incorrect_mark',createdAt:at};

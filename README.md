@@ -58,7 +58,7 @@ Runtime dependencies: [`uqr`](https://github.com/unjs/uqr) (QR encoding, MIT) an
 ## Staging backend (separate, off by default)
 
 The repository also contains a review-only staging identity and RBAC foundation merged in PR #4. It is independent of the app above:
-`api/staging/*` (Vercel functions), `lib/staging/security.js`, the standalone `/staging/` page in `public/staging/`, and an **unapplied** Supabase migration in `supabase/migrations/`.
+one Vercel function, `api/staging/[endpoint].js`, that gates and dispatches every `/api/staging/*` endpoint to `lib/staging/endpoints/`; `lib/staging/security.js`; the standalone `/staging/` page in `public/staging/`; an **unapplied** Supabase migration in `supabase/migrations/`; and forward-only, unapplied SQL in `supabase/staging/` (see [docs/STAGING_INTEGRATION.md](docs/STAGING_INTEGRATION.md)).
 Every endpoint returns `503 STAGING_DISABLED` unless it runs in a Vercel preview with `QSWIPE_STAGING_ENABLED=true`. See [docs/STAGING_AUTH_RBAC.md](docs/STAGING_AUTH_RBAC.md), the [acceptance checklist](docs/STAGING_ACCEPTANCE_CHECKLIST.md) and the [fixture & RBAC test plan](docs/STAGING_FIXTURE_AND_RBAC_TEST_PLAN.md). Its tests run with `node --test "test/*.test.js"` as part of `npm test`.
 
 ## Before real-world use

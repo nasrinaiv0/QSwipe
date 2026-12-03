@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attendanceCommand, executeAttendance } from '../lib/staging/attendance.js';
-import handler from '../api/staging/attendance.js';
+import handler from '../lib/staging/endpoints/attendance.js';
 const sessionId='11111111-1111-4111-8111-111111111111',rosterId='22222222-2222-4222-8222-222222222222',requestId='33333333-3333-4333-8333-333333333333';
 const read={action:'read',sessionId,rosterId};
 const mark={action:'mark',sessionId,rosterId,requestId,expectedVersion:0,status:'present',reason:'roll_call'};
@@ -45,4 +45,13 @@ test('P3 API is disabled in production and without explicit preview flag',async(
     const get=response();await handler({method:'GET'},get);assert.equal(get.statusCode,405);
     const noAuth=response();await handler({method:'POST',headers:{'content-type':'application/json'},body:read},noAuth);assert.equal(noAuth.statusCode,401);
   }finally{for(const k of names){if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}}
+});
+test('an issued pass carries its remaining time, so clients do not depend on their own clock',async()=>{
+  const command=attendanceCommand({action:'issue',sessionId,rosterId});
+  const token='c'.repeat(64),expiresAt=new Date(Date.now()+45000).toISOString();
+  const result=await executeAttendance(config,jwt,command,async()=>({ok:true,json:async()=>({sessionId,rosterId,token,expiresAt,private:'discard'})}));
+  assert.deepEqual(Object.keys(result).sort(),['expiresAt','expiresInMs','rosterId','sessionId','token']);
+  assert.ok(result.expiresInMs>40000&&result.expiresInMs<=45000,'remaining time is measured on the server');
+  const stale=await executeAttendance(config,jwt,command,async()=>({ok:true,json:async()=>({sessionId,rosterId,token,expiresAt:new Date(Date.now()-1000).toISOString()})}));
+  assert.equal(stale.expiresInMs,0,'an already-expired pass has no time left');
 });

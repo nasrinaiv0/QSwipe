@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stagingConfiguration, SecurityError, validUuid, verifiedUser, getBearer, activeMemberships } from '../lib/staging/security.js';
-import config from '../api/staging/config.js';
-import me from '../api/staging/me.js';
-import roster from '../api/staging/roster.js';
+import config from '../lib/staging/endpoints/config.js';
+import me from '../lib/staging/endpoints/me.js';
+import roster from '../lib/staging/endpoints/roster.js';
 const env={VERCEL_ENV:'preview',QSWIPE_STAGING_ENABLED:'true',QSWIPE_STAGING_PROJECT_REF:'aaaaaaaaaaaaaaaaaaaa',QSWIPE_PRODUCTION_PROJECT_REF:'bbbbbbbbbbbbbbbbbbbb',QSWIPE_STAGING_SUPABASE_URL:'https://aaaaaaaaaaaaaaaaaaaa.supabase.co',QSWIPE_STAGING_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fakekey1234567890123456789'};
 const userId='11111111-1111-4111-8111-111111111111',workspace='22222222-2222-4222-8222-222222222222',membership='33333333-3333-4333-8333-333333333333';
 const token='a'.repeat(80);

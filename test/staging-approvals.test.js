@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {approvalCommand,executeApproval} from '../lib/staging/approvals.js';
 import {attendanceCommand,executeAttendance} from '../lib/staging/attendance.js';
-import handler from '../api/staging/approvals.js';
+import handler from '../lib/staging/endpoints/approvals.js';
 const sessionId='11111111-1111-4111-8111-111111111111',rosterId='22222222-2222-4222-8222-222222222222',requestId='33333333-3333-4333-8333-333333333333';
 const list={action:'list',sessionId,rosterId};
 const submit={...list,action:'submit',requestId,expectedVersion:1,status:'absent',reason:'incorrect_mark'};

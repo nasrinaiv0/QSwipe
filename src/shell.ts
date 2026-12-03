@@ -43,7 +43,7 @@ export function renderShell() {
       <span class="grow"><strong class="truncate">${esc(c.name)}</strong><small>${plural(S.ws().people.length, 'person', 'people')}</small></span>${icon('chevrons')}
     </button>
     <nav class="nav" aria-label="Sections">${groups.map(g => `<div class="nav-label">${g}</div>${PAGES.filter(p => p.group === g).map(nav).join('')}`).join('')}</nav>
-    <div class="sidebar-foot">${STAGING_ENTRY ? '<a class="btn" href="/staging/">Verified workspace · staging</a>' : ''}
+    <div class="sidebar-foot">${STAGING_ENTRY ? `<a class="btn staging-link" href="/staging/" aria-label="Staging workspace" title="Staging workspace">${icon('shield')}<span>Staging workspace</span></a>` : ''}
       <button class="me-card" type="button" data-action="open-account" aria-label="Account: ${esc(me.name)}">
         ${avatar(me, 'sm', { round: true })}<span class="grow"><strong class="truncate">${esc(me.name)}</strong><small class="truncate">${esc(S.levelTitle(me.level))}${S.isOwner(me) ? ' · Owner' : ''}</small></span>
       </button>

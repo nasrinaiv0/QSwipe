@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CorrectionQueue,correctionDraft} from '../public/staging/sync-queue.js';
 import {listSessions} from '../lib/staging/workspace.js';
-import handler from '../api/staging/sessions.js';
+import handler from '../lib/staging/endpoints/sessions.js';
 const id=n=>String(n).repeat(8)+'-1111-4111-8111-111111111111';
 const draft={sessionId:id(1),rosterId:id(2),requestId:id(3),expectedVersion:2,status:'present',reason:'verified_attendance'};
 const receipt=d=>({...d,baseVersion:d.expectedVersion,proposedStatus:d.status,madeByMe:true});

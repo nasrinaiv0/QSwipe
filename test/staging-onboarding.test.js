@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {onboardingCommand,executeOnboarding} from '../lib/staging/onboarding.js';
-import handler from '../api/staging/onboarding.js';
+import handler from '../lib/staging/endpoints/onboarding.js';
 const id=n=>String(n).repeat(8)+'-1111-4111-8111-111111111111';
 const scope={workspaceId:id(1),unitId:id(2)},invite={action:'invite',...scope,requestId:id(3),targetUserId:id(4),code:'a'.repeat(64),displayName:'Fictional Employee',position:'Support'};
 const cfg={origin:'https://aaaaaaaaaaaaaaaaaaaa.supabase.co',key:'fixture'};
