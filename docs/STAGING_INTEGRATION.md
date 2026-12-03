@@ -64,6 +64,14 @@ None of the removed phases had been applied to any database. The phases were cum
   - The one file in `supabase/migrations/` is unchanged from its first publication.
   - Nothing was applied to any remote database.
 
+## Fixed after integration: staging page headers
+- **The rule missed `/staging/`.** `vercel.json` sends the staging page's security headers: frame blocking, a CSP, `no-store` and no referrer.
+  - The earlier rule was `/staging/:path*`. Vercel compiles header sources in strict mode, where that pattern does not match a bare trailing slash.
+  - `/staging/` is the URL the app links to, so the page itself was served without these headers. Its files and `/staging` had them.
+  - The rule is now `/staging(/.*)?`, which covers `/staging`, `/staging/` and every file under it.
+  - `test/staging-headers.test.js` checks the rule against every staging file and against main-app paths.
+- **Frame check.** `staging.js` now refuses to run inside a frame, because a meta CSP cannot set `frame-ancestors`. The staging browser suite loads the page in a frame and checks that it shows nothing and makes no API calls.
+
 ## Fixed during integration
 - **An applied migration had been edited in place.** PR #7 changed policies and added a function inside `supabase/migrations/20261123000000_qswipe_staging_identity_rbac.sql`. A database that had already applied the file would silently differ from it.
   - That file is restored byte for byte.

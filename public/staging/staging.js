@@ -1,6 +1,12 @@
 /** Preview-only auth UI: no localStorage, sessionStorage, role picker or service-role secret. */
 import { listTotp, enrollTotp, verifyTotp } from './mfa.js';
 import { createWorkspace } from './workspace.js';
+// Never run inside a frame (clickjacking). vercel.json already forbids framing; this check still holds if a host drops
+// those headers, since a meta CSP cannot set frame-ancestors.
+if (window.top !== window.self) {
+  document.body.replaceChildren();
+  throw new Error('The staging workspace does not run inside a frame.');
+}
 const $ = selector => document.querySelector(selector);
 let config = null;
 let bearer = null;
