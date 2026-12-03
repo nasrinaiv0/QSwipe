@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
- <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+ <meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;self&apos;; style-src &apos;self&apos;; img-src &apos;self&apos;; media-src &apos;self&apos; blob:; connect-src &apos;self&apos; https://*.supabase.co; base-uri &apos;none&apos;; form-action &apos;self&apos;; object-src &apos;none&apos;"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
  <title>QSwipe · Staging identity verification</title>
  <link rel="icon" type="image/svg+xml" href="/brand.svg">
  <link rel="stylesheet" href="/staging/staging.css">
@@ -11,19 +11,86 @@
 <body>
  <main class="shell">
   <header><img src="/brand.svg" width="36" height="36" alt=""><strong>QSwipe</strong><mark>STAGING ONLY</mark></header>
-  <section class="intro"><h1>Staging identity verification</h1></section>
+  <section class="intro"><h1>Verified workspace</h1><p>Attendance, corrections and reports for invited, fictional staging accounts.</p></section>
   <section class="panel" id="setup-panel" aria-live="polite"><h2>Checking staging</h2><p>Available in configured previews only.</p></section>
   <section class="panel hidden" id="login-panel"><h2>Sign in</h2><p>Use an invited <strong>fictional account</strong>. Closing this tab ends the session.</p>
    <form id="otp-request"><label>Email address<input id="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required placeholder="test.user@example.com"></label><button type="submit">Send one-time code</button></form>
    <form id="otp-verify" class="hidden"><label>One-time code<input id="code" autocomplete="one-time-code" inputmode="numeric" minlength="6" maxlength="12" required></label><button type="submit">Verify code</button></form>
    <p class="notice" id="login-status" role="status" aria-live="polite"></p>
   </section>
-  <section class="panel hidden" id="workspace-panel"><div class="toolbar"><h2>Workspaces</h2><button type="button" class="secondary" id="logout">Sign out</button></div>
+  <section class="panel hidden" id="workspace-panel"><div class="toolbar"><div><h2>Authorized workspaces</h2><p>Roster visibility comes from database grants—not the dropdown.</p></div><button type="button" class="secondary" id="logout">Sign out</button></div>
+   <section class="mfa-box" aria-labelledby="mfa-heading">
+    <h2 id="mfa-heading">Authenticator verification</h2><p>Manager access requires a second factor. Your own eligible roster entry remains available without manager permissions.</p>
+    <p id="mfa-status" role="status" aria-live="polite">Check your authenticator setup.</p>
+    <div class="mfa-actions"><button type="button" class="secondary" id="mfa-refresh">Check authenticators</button><button type="button" id="mfa-enroll" class="hidden">Set up authenticator</button></div>
+    <div id="mfa-secret-box" class="hidden"><p>Add a time-based account in your authenticator using this manual key. Do not share or screenshot it.</p><code id="mfa-secret"></code></div>
+    <form id="mfa-verify" class="hidden"><label>Authenticator<select id="mfa-factor"></select></label><label>Six-digit code<input id="mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button type="submit">Verify authenticator</button></form>
+    <p>Lost your authenticator? Sign out and contact the authorized staging administrator for identity-verified recovery. There is no bypass.</p>
+   </section>
    <label>Workspace<select id="workspace"></select></label><div id="grants" class="grants"></div>
-   <button type="button" id="load-roster">Load roster</button><p id="roster-status" role="status" aria-live="polite"></p>
+   <section id="advanced-panel" class="p5-card hidden" aria-labelledby="advanced-title">
+<div class="p5-heading"><h2 id="advanced-title">Leave &amp; workforce planning</h2><span class="p5-pill">Verified</span></div>
+<p>Self-service leave is for future eligible shifts. Administrators review requests independently.</p>
+<p id="adv-status" role="status" aria-live="polite"></p>
+<div class="p5-actions"><button id="adv-mine" type="button">My leave requests</button><button id="adv-inbox" type="button" class="secondary hidden">Unit approval inbox</button></div>
+<div id="adv-own" class="hidden"><form id="adv-leave"><label>Eligible shift<select id="adv-shift" required></select></label><label>Leave category<select id="adv-category"><option value="approved_leave">Leave</option><option value="authorized_excuse">Authorized excuse</option></select></label><button type="submit">Request leave</button></form></div>
+<div id="adv-requests"></div>
+<div id="adv-admin" class="hidden">
+<section class="onboarding-section"><h3>Future transfers</h3><p>Plan a same-workspace transfer. Activation requires an authorized manager after the effective date.</p><form id="adv-transfer"><label>Employee roster UUID<input id="adv-roster" maxlength="36" required></label><label>Destination unit UUID<input id="adv-dest" maxlength="36" required></label><label>Effective date and time (UTC)<input id="adv-effective" type="datetime-local" required></label><button type="submit">Plan transfer</button></form><div id="adv-transfers"></div></section>
+<section class="onboarding-section"><h3>Regional holiday calendar</h3><p>Enter a verified official proclamation reference. Classification is not a payroll determination.</p><form id="adv-holiday"><label>Local date<input id="adv-date" type="date" required></label><label>Region<input id="adv-region" maxlength="80" required placeholder="Philippines / Region XI"></label><label>Official source reference<input id="adv-source" maxlength="160" required></label><label>Classification<select id="adv-class"><option value="regular">Regular</option><option value="special">Special</option><option value="other">Other</option><option value="none">None / remove</option></select></label><label>Expected version<input id="adv-version" type="number" min="0" max="2147483646" step="1" value="0" required></label><button type="submit">Record regional holiday</button></form><div id="adv-holidays"></div></section>
+</div><button id="adv-retry" type="button" class="secondary hidden">Retry identical command</button></section>
+<section id="onboarding-panel" class="p5-card hidden" aria-labelledby="onboarding-title">
+    <div class="p5-heading"><h2 id="onboarding-title">People &amp; scheduling</h2><span class="p5-pill">Server managed</span></div>
+    <p>Invited employees only. Memberships and shifts are managed by an authorized administrator.</p>
+    <p id="onboarding-status" role="status" aria-live="polite"></p>
+    <form id="onboarding-accept"><label>Invitation ID<input id="invite-id" required autocomplete="off" maxlength="36"></label><label>One-time invitation code<input id="invite-code" required type="password" pattern="[a-f0-9]{64}" maxlength="64" autocomplete="off"></label><button type="submit">Accept invitation</button></form>
+    <div id="onboarding-admin" class="hidden">
+     <div class="p5-heading"><h3>Manage assigned unit</h3><span id="onboarding-zone" class="p5-pill">—</span></div>
+     <div class="onboarding-scope"><label>Authorized unit<select id="onboarding-unit"></select></label><button id="onboarding-load" class="secondary" type="button">Load unit</button></div>
+     <div id="onboarding-detail" class="hidden">
+      <section class="onboarding-section"><h3>Invite employee</h3><p>Use an existing, verified staging Auth user ID. Share the generated code privately, never in a URL.</p>
+      <form id="onboarding-invite"><label>Verified user UUID<input id="invite-target" required maxlength="36" autocomplete="off"></label><label>Display name<input id="invite-name" required minlength="2" maxlength="60" autocomplete="off"></label><label>Position<input id="invite-position" required minlength="2" maxlength="80" autocomplete="off"></label><button type="submit">Create invitation</button></form>
+      <div id="invite-result" class="hidden"><p>Share both fields privately with the intended account. Code is not stored in plaintext by the server.</p><label>Invitation ID<input id="invite-created-id" readonly></label><label>Invitation code<input id="invite-created-code" readonly></label><p id="invite-expires"></p><button id="invite-hide" class="secondary" type="button">Hide invitation</button></div>
+      <div id="onboarding-invitations"></div></section>
+      <section class="onboarding-section"><h3>Employee lifecycle</h3><p>Suspension blocks access. Revocation is permanent for this membership. Previous eligibility remains unchanged.</p><div id="onboarding-employees"></div></section>
+      <section class="onboarding-section"><h3>Create shift</h3><p>Use the workspace timezone. Enter the next calendar day for overnight shifts, and each boundary's UTC offset in minutes (Manila: +480). DST gaps and incorrect offsets are rejected by the server.</p>
+      <form id="onboarding-schedule"><label>Local start<input id="shift-start" type="datetime-local" required></label><label>Start UTC offset (minutes)<input id="shift-start-offset" type="number" min="-840" max="840" step="1" required></label><label>Local end<input id="shift-end" type="datetime-local" required></label><label>End UTC offset (minutes)<input id="shift-end-offset" type="number" min="-840" max="840" step="1" required></label><button type="submit">Schedule shift</button></form>
+      <p class="p5-small">Eligibility is snapshotted at creation. New hires are not added retroactively. Recent 30 shifts only.</p><div id="onboarding-shifts"></div></section><section id="workforce-panel" class="onboarding-section hidden" aria-labelledby="workforce-title">
+<div class="p5-heading"><h3 id="workforce-title">Workforce planning &amp; history</h3><span class="p5-pill">Scoped · server verified</span></div>
+<p>Choose a reporting period of up to 31 days. Retired versions remain in history but do not count toward active totals.</p>
+<form id="workforce-report"><label>From date<input id="wf-from" type="date" required></label><label>Through date<input id="wf-to" type="date" required></label><button type="submit">Load historical report</button></form>
+<p id="wf-status" role="status" aria-live="polite"></p>
+<div class="adapter-metrics" id="wf-metrics"></div><section id="wf-visual" class="hidden" aria-label="Visual schedule and workforce analytics"><div id="wf-rates" class="adapter-metrics"></div><div id="wf-calendar" class="wf-calendar"></div></section><div id="wf-rows"></div>
+<form id="wf-command"><label>Operation<select id="wf-action"><option value="repeat">Recurring weekly shifts</option><option value="edit">Replace future shift</option><option value="cancel">Cancel future shift</option><option value="transfer">Transfer employee</option><option value="leave">Record approved leave</option><option value="cancel_leave">Cancel leave</option><option value="holiday">Classify holiday</option></select></label><div id="wf-fields" class="wf-fields"></div><button type="submit">Submit verified command</button></form>
+<p class="p5-small">Use existing session/roster/unit UUIDs. Schedule edits and leave require current versions. Holidays are administrative labels, not statutory pay calculations.</p><button id="wf-retry" type="button" class="secondary hidden">Retry identical command</button>
+</section>
+     </div>
+    </div><button id="onboarding-retry" class="secondary hidden" type="button">Retry identical request</button>
+   </section>
+   <button type="button" id="load-roster">Load authorized roster</button><p id="roster-status" role="status" aria-live="polite"></p>
    <div class="scroll"><table><thead><tr><th>Name</th><th>Position</th><th>Unit</th></tr></thead><tbody id="roster"></tbody></table></div>
+   <section id="p5-workspace" class="p5 hidden" aria-labelledby="p5-title">
+    <div class="p5-heading"><div><p class="eyebrow">Attendance operations</p><h2 id="p5-title">Attendance workspace</h2></div><span id="p5-network" class="p5-pill" role="status">Online</span></div>
+    <p>Choose an authorized person and session. All decisions are verified by the server.</p>
+    <div class="p5-picker"><label>Employee<select id="p5-person"><option value="">Choose employee</option></select></label><label>Session<select id="p5-session" disabled><option value="">Choose session</option></select></label><button id="p5-refresh" class="secondary" type="button">Refresh</button></div>
+    <nav id="adapter-nav" class="adapter-nav hidden" aria-label="Verified workspace sections"><a href="#p5-title">Today</a><a href="#adapter-attendance">Attendance</a><a href="#p5-inbox-heading">Approvals</a><a href="#adapter-report">Reports</a></nav><p id="p5-status" class="p5-notice" role="status" aria-live="polite">Load the authorized roster to begin.</p>
+<section class="p5-card" aria-labelledby="p5-queue-heading"><h3 id="p5-queue-heading">Synchronization queue <span class="p5-count" id="p5-queue-count">0</span></h3><p>Memory-only by default. Enable the encrypted vault before creating drafts to recover them after signing in again.</p><section id="p6-vault" class="p5-row hidden" aria-labelledby="p6-vault-title"><h3 id="p6-vault-title">Encrypted offline vault</h3><p>Optional on a trusted device. Use a separate strong passphrase (at least 16 characters; five random words recommended). Drafts expire after 7 days. Forgotten passphrases cannot be recovered.</p><form id="p6-unlock"><label>Vault passphrase<input id="p6-passphrase" type="password" minlength="16" maxlength="256" autocomplete="off" required></label><button type="submit">Unlock or create vault</button></form><p id="p6-vault-status" role="status" aria-live="polite">Vault locked · memory-only queue.</p><button id="p6-save" type="button" class="secondary hidden">Retry encrypted save</button><button id="p6-delete" type="button" class="secondary hidden">Delete encrypted vault</button><p>Sign-out locks the vault. Only ciphertext is stored on this device; unlock to delete it, or clear this site’s browser data. Do not use on shared devices.</p></section><div id="p5-queue"></div><button id="p5-sync" type="button" disabled>Sync queued corrections</button></section>
+    <section id="p6-inbox" class="p5-card hidden" aria-labelledby="p6-inbox-title"><div class="p5-heading"><h3 id="p6-inbox-title">Workspace approval inbox</h3><span class="p5-pill">Assigned units</span></div><p>Pending requests you may independently review. Open a request to see its current version before deciding.</p><div class="p5-actions"><button id="p6-inbox-load" type="button" class="secondary">Load workspace inbox</button><button id="p6-inbox-more" type="button" class="secondary hidden">Load more</button></div><p id="p6-inbox-status" role="status" aria-live="polite"></p><div id="p6-inbox-rows"></div></section><section id="adapter-report" class="p5-card hidden" aria-labelledby="adapter-report-title"><div class="p5-heading"><h3 id="adapter-report-title">Attendance report</h3><span class="p5-pill">Recent sessions only</span></div><p id="adapter-report-summary" role="status">Choose an employee to load server records.</p><div class="adapter-metrics"><div><span>Present</span><strong id="adapter-present">—</strong></div><div><span>Absent</span><strong id="adapter-absent">—</strong></div><div><span>Unmarked</span><strong id="adapter-unmarked">—</strong></div><div><span>Present / marked</span><strong id="adapter-rate">—</strong></div></div><button type="button" id="adapter-report-refresh" class="secondary">Refresh report</button><div class="scroll"><table><caption>Up to 30 authorized recent sessions, not full payroll or schedule totals.</caption><thead><tr><th>Session</th><th>Status</th><th>Version</th></tr></thead><tbody id="adapter-report-rows"></tbody></table></div></section><div id="p5-details" class="hidden">
+     <div class="p5-metrics"><div><span>Current attendance</span><strong id="p5-current">—</strong></div><div><span>Record version</span><strong id="p5-version">—</strong></div><div><span>Pending corrections</span><strong id="p5-pending">—</strong></div></div>
+     <section id="adapter-attendance" class="p5-card hidden" aria-labelledby="adapter-attendance-title"><div class="p5-heading"><h3 id="adapter-attendance-title">Record attendance</h3><span class="p5-pill">Server verified</span></div><p id="adapter-attendance-status" role="status" aria-live="polite">Select an open unmarked session.</p><div id="adapter-own" class="hidden"><button type="button" id="adapter-issue">Generate my QR pass</button><div id="adapter-pass" class="hidden"><div id="adapter-qr" class="adapter-qr"></div><p id="adapter-expiry"></p><label>One-time pass (manual entry fallback)<input id="adapter-pass-token" readonly autocomplete="off"></label><button type="button" id="adapter-hide" class="secondary">Hide pass</button></div></div><div id="adapter-manager" class="hidden"><p>Confirm the employee in person before marking. Attendance is final until independently corrected.</p><div class="p5-actions"><button type="button" id="adapter-present-btn">Mark present</button><button type="button" id="adapter-absent-btn" class="secondary">Mark absent</button></div><form id="adapter-redeem"><label>Employee QR pass<input id="adapter-token" maxlength="64" minlength="64" pattern="[a-f0-9]{64}" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="64-character pass"></label><button type="submit">Verify pass</button></form><div id="adapter-camera-controls" class="hidden"><button id="adapter-scan" type="button" class="secondary">Scan with camera</button><button id="adapter-stop" type="button" class="secondary hidden">Stop camera</button><video id="adapter-video" class="hidden" playsinline muted aria-label="QR camera preview"></video></div></div><button id="adapter-retry" class="secondary hidden" type="button">Retry exact attendance request</button></section>
+     <div class="p5-grid p5-grid-single">
+      <section class="p5-card" aria-labelledby="p5-submit-heading"><h3 id="p5-submit-heading">Request a correction</h3><p>The original record remains unchanged until independent approval.</p>
+       <form id="p5-submit"><label>Requested status<select id="p5-proposed" required><option value="present">Present</option><option value="absent">Absent</option></select></label><label>Reason<select id="p5-reason" required><option value="incorrect_mark">Incorrect mark</option><option value="verified_attendance">Verified attendance</option><option value="verified_absence">Verified absence</option></select></label><button type="submit" id="p5-submit-button">Queue correction</button></form>
+       <p class="p5-small">Drafts are not attendance records. Sync explicitly when connected.</p>
+      </section>
+
+     </div>
+     <section class="p5-card" aria-labelledby="p5-inbox-heading"><div class="p5-heading"><h3 id="p5-inbox-heading">Approval inbox</h3><span class="p5-pill">Selected session</span></div><p>Independent MFA-verified managers can review requests in their assigned unit. Decisions require a live connection.</p><div id="p5-inbox"></div></section>
+     <section class="p5-card" aria-labelledby="p5-history-heading"><h3 id="p5-history-heading">Versioned attendance history</h3><p>Recent request and decision history for this employee and session.</p><ol id="p5-history" class="p5-timeline"></ol></section>
+    </div>
+   </section>
   </section>
-  <footer>Private test project required. Read-only roster. <a href="/">QSwipe demo</a></footer>
+  <footer>Private test project required. Only enabled staging workflows run; production is unaffected. <a href="/">Back to QSwipe</a></footer>
  </main>
 </body>
 </html>

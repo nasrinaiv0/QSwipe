@@ -2282,3 +2282,12 @@ body.typing-focus .page-head { display: none; }
 
 /* Results panels take focus programmatically after a run (see refresh in main.ts); no ring on the whole panel. */
 [data-autofocus]:focus { outline: none; }
+
+/* Entry to the verified staging workspace (shown only when VITE_QSWIPE_STAGING_ENTRY=true; see core/flags.ts). */
+.secure-entry { flex-shrink: 0; white-space: nowrap; min-height: var(--h-md); }
+@media (max-width: 530px) { .secure-entry span { display: none; } .secure-entry { min-width: 44px; min-height: 44px; padding: 8px; } }
+/* The smallest phones: the staging entry takes the wordmark's room (the logo stays), as scrolling already does. */
+@media (max-width: 359px) { .topbar:has(.secure-entry) .mobile-brand strong { display: none; } }
+.staging-link { gap: 8px; white-space: nowrap; }
+/* Icon rail: the sidebar link becomes a 44px icon button, like the other rail items. */
+@media (max-width: 1180px) { .staging-link { width: 44px; height: 44px; padding: 0; justify-self: center; justify-content: center; } .staging-link span { display: none; } }
