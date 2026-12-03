@@ -108,4 +108,17 @@ async function exercise(name,width,height,manager,colorScheme='light'){
   console.log((adapter?'R01':p6?'P6':'P5')+' browser passed: '+name+' '+width+'x'+height);
  }finally{await ctx.close();}
 }
-try{await exercise('manager-desktop',1280,900,true);await exercise('employee-mobile',390,844,false);await exercise('manager-mobile-dark',320,780,true,'dark');}finally{await browser.close();await new Promise(r=>server.close(r));}
+// Framed, the page must not start: no panels and no staging API calls, even where a host drops the frame-blocking headers.
+async function framed(){
+ const ctx=await browser.newContext();const page=await ctx.newPage();const calls=[];
+ page.on('request',r=>{if(r.url().includes('/api/staging/'))calls.push(r.url());});
+ try{
+  await page.setContent(`<iframe title="framed staging" src="${origin}/staging/"></iframe>`);
+  const frame=page.frames().find(f=>f.url().startsWith(origin));assert.ok(frame,'the framed page loaded');
+  await frame.waitForLoadState('load');
+  assert.equal(await frame.evaluate(()=>document.body.childElementCount),0,'a framed staging page shows nothing');
+  assert.deepEqual(calls,[],'a framed staging page makes no API calls');
+  console.log('Staging page refuses to run inside a frame.');
+ }finally{await ctx.close();}
+}
+try{await framed();await exercise('manager-desktop',1280,900,true);await exercise('employee-mobile',390,844,false);await exercise('manager-mobile-dark',320,780,true,'dark');}finally{await browser.close();await new Promise(r=>server.close(r));}

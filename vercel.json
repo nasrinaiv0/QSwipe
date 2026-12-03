@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/staging/:path*",
+      "source": "/staging(/.*)?",
       "headers": [
         {
           "key": "Content-Security-Policy",
