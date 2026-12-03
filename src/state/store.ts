@@ -574,6 +574,30 @@ export function setTypingBest(seconds: number, rec: import('../core/typing').Typ
   return true;
 }
 
+/** Adds a typing result to the recent history (newest first, capped). */
+export function recordTypingRun(run: import('../core/typing').TypingRun) {
+  if (session.previewId) return;
+  data.typingHistory = [run, ...(data.typingHistory ?? [])].slice(0, 30);
+  persist();
+}
+export const typingHistory = () => data.typingHistory ?? [];
+export const gameBest = (key: string) => data.gameBests?.[key] ?? 0;
+/** Stores a game record when it improves on the saved one; `lower` marks records where smaller is better. Returns true for a new record. */
+export function setGameBest(key: string, value: number, lower = false): boolean {
+  const prev = data.gameBests?.[key];
+  if (!Number.isInteger(value) || value < 0 || (prev !== undefined && (lower ? value >= prev : value <= prev))) return false;
+  data.gameBests = { ...(data.gameBests ?? {}), [key]: value };
+  persist();
+  return true;
+}
+
+/** Counts a game event (e.g. fighter wins) in the local records. */
+export function addGameStat(key: string, n = 1) {
+  if (session.previewId) return;
+  data.gameBests = { ...(data.gameBests ?? {}), [key]: Math.min(1_000_000, (data.gameBests?.[key] ?? 0) + n) };
+  persist();
+}
+
 export function replaceData(next: AppData) { data = next; resetSession(); flush(true); }
 export function clearWorkspaceRecords() {
   const w = ws();

@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.11.0: Fifteen games, one typing engine, live typing race
+
+- **Play is a catalog of 15 games.** It is grouped into quick picks, typing, quiz, cards and boards, act and draw, and team.
+  - Each game page has a back link, the player range and **Play live** when a live version exists.
+  - The live lobby highlights the game you came from.
+- **One typing engine** (`src/core/typing.ts` plus a shared typing pad) runs four modes:
+  - **Classic Typing:** solo or 2–4 players on one device; 1/3/5/10 minutes; easy/normal/hard; punctuation; live wpm, accuracy, errors and combo; personal bests and a recent-runs history.
+  - **Typing Fighter:** 2–8 fighters against CPU opponents, free-for-all or teams.
+    - Words strike and combos chain; speed hits harder.
+    - Clean words charge a special.
+    - Type the red word to block.
+    - HP, KO and best-of rounds; 8 original fighters and 4 arenas.
+  - **Typing Racer:** 2–12 cars.
+    - Accuracy builds speed and mistakes stall.
+    - Clean words fill nitro, plus a one-time dash.
+    - Live positions, finish line and podium.
+    - 4 car models, 12 paints and 4 tracks.
+  - **Ghost Race:** race your best and 40/60/80 wpm pacers, and compare with your recent average.
+- **Live typing race** in rooms: 2–12 players type the same server-chosen passage.
+  - The server scores every word, measures speed, ranks players and awards points.
+  - Out-of-order, duplicate and implausibly fast submissions are refused.
+  - Progress survives a reload.
+  - Classic and Racer link to it.
+- **Trivia and Math Trivia.**
+  - Trivia has 122 original questions in 10 categories and 3 difficulties, plus team questions.
+  - Math is generated at graded levels.
+  - Timers, speed and streak points, an answer review and per-device bests.
+- **Memory Match** on this device: 4×4, 8 pairs, 60 s, 1–4 players, QSwipe-branded backs.
+- **Charades** on this device: 2–4 teams, rounds, a timer, built-in decks and your own prompts.
+- **Wheel and Pick a Card.**
+  - The list can be hidden.
+  - Keep or remove the winner.
+  - Pick a Card can reveal all cards.
+  - The live wheel and live memory cards carry the QSwipe logo.
+- **Team Challenges** has Today, 7 days, this quarter's season and all-time boards.
+- **Collectible mascots removed.** Zodiac and other characters, accessories, collections and mascot rewards are gone. Fighters, cars, racing ducks, profiles, achievements, trophies and leaderboards remain.
+- **Fixes.**
+  - Settings panels no longer close when you change a setting inside them.
+  - Keys typed just after a race ends no longer trigger page shortcuts.
+  - An abandoned race closes as a DNF.
+  - Racer cars no longer advance on retyped letters.
+  - Pacer lanes are no longer cut off.
+- **Faster start.** Play loads as its own chunk, on demand or in idle time. The main script fell from 358 kB to 207 kB.
+- **Tests.**
+  - New unit suites: catalog, fighter, racer, quiz, party and the live typing server.
+  - New browser suites: `typing-games` and `live-typing`.
+  - `team-play` updated for the catalog.
+  - See [GAMES_AUDIT.md](GAMES_AUDIT.md) for the requirement-by-requirement status and the remaining blockers.
+
 ## 0.10.0: Security hardening, sign-in polish, smoother sheets
 
 - **Stronger passwords at rest.** PBKDF2-SHA256 now uses 600,000 iterations (OWASP 2023). Accounts made with fewer are re-hashed with a new salt at their next sign-in.

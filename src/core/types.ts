@@ -139,6 +139,10 @@ export interface AppData {
   triviaBest: number;
   /** Typing race personal bests on this device, per test length in seconds. */
   typing: import('./typing').TypingBests;
+  /** Recent typing results across Classic, Ghost, Racer and Fighter, newest first. */
+  typingHistory?: import('./typing').TypingRun[];
+  /** Local game records, e.g. memory best time or math best score, keyed by game and setting. */
+  gameBests?: Record<string, number>;
   /** Local sign-in for this device (see core/account.ts); absent until someone creates an account. */
   account?: import('./account').LocalAccount;
 }

@@ -2,7 +2,7 @@ import { historicalPerson, HISTORY_LIMIT, initializeHistory } from './history';
 import { cleanScores } from './engagement';
 /** Settings defaults and strict validation for everything read from storage or imported from a backup. */
 import { sanitizeDucks } from './ducks';
-import { sanitizeTypingBests } from './typing';
+import { sanitizeTypingBests, sanitizeTypingHistory } from './typing';
 import { sanitizeAccount } from './account';
 import { sanitizeQuestion } from './games';
 import { cleanText, COMMITMENTS, configFromPreset, indexOrg, ancestors, isIsoDate, LEVELS, sanitizeAnnouncementText, sanitizeConfig, sanitizePolicy, statusOf } from './model';
@@ -178,8 +178,19 @@ export function sanitizeAppData(input: unknown): AppData {
     if (ws) workspaces[ws.id] = ws;
   }
   const activeId = typeof o.activeId === 'string' && workspaces[o.activeId] ? o.activeId : Object.keys(workspaces)[0] ?? null;
-  const best = num(o.triviaBest);
-  return { v: 3, activeId, workspaces, settings: sanitizeSettings(o.settings), triviaBest: best >= 0 && best <= 100 ? Math.round(best) : 0, typing: sanitizeTypingBests(o.typing), ...(sanitizeAccount(o.account) ? { account: sanitizeAccount(o.account)! } : {}) };
+  const best = num(o.triviaBest), history = sanitizeTypingHistory(o.typingHistory), bests = sanitizeGameBests(o.gameBests);
+  return {
+    v: 3, activeId, workspaces, settings: sanitizeSettings(o.settings), triviaBest: best >= 0 && best <= 100 ? Math.round(best) : 0, typing: sanitizeTypingBests(o.typing),
+    ...(history.length ? { typingHistory: history } : {}), ...(Object.keys(bests).length ? { gameBests: bests } : {}),
+    ...(sanitizeAccount(o.account) ? { account: sanitizeAccount(o.account)! } : {}),
+  };
+}
+
+/** Game records are small whole numbers under short lowercase keys (at most 40). */
+export function sanitizeGameBests(input: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(obj(input)).slice(0, 40)) if (/^[a-z][a-z0-9-]{0,23}$/.test(k) && Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 1_000_000) out[k] = v as number;
+  return out;
 }
 
 export function parseBackup(text: string): AppData {

@@ -17,3 +17,34 @@
 /* Shared attendance and compact room entry */
 .three-modes{grid-template-columns:repeat(3,minmax(0,1fr));max-width:580px}.entry-selector{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border:0;box-shadow:inset 0 0 0 .5px var(--line);border-radius:14px;background:var(--panel);margin-bottom:8px;max-width:520px}.entry-selector button{min-height:44px;background:var(--panel);color:var(--ink);padding:8px 12px}.entry-selector button[aria-pressed=true]{background:var(--jade);color:white}.single-entry{grid-template-columns:minmax(0,1fr);max-width:520px}.attendance-main{max-width:850px;display:grid;gap:8px}.attendance-main .hero{margin:0}.attendance-main .panel{padding:12px}.attendance-main .section-head{margin-bottom:8px}.attendance-main details{box-shadow:inset 0 .5px 0 var(--line);margin-top:12px;padding-top:6px}.attendance-main summary{min-height:44px;cursor:pointer;padding:12px 0;font-weight:650}.att-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.att-actions button,.att-link{font-size:12px;min-height:44px;padding:8px 12px}.att-link{display:inline-flex;align-items:center;border-radius:12px;text-decoration:none}.att-row{display:flex;align-items:center;gap:8px;box-shadow:inset 0 -.5px 0 var(--line);padding:9px 0;min-width:0}.att-row .grow{display:grid;gap:3px;overflow-wrap:anywhere;min-width:0}.att-row strong{font-size:14px}.att-status{font-size:12px;font-weight:650;text-transform:capitalize;color:var(--muted)}.att-status.present{color:var(--jade)}.att-status.absent{color:#bd4d4d}.att-status.unmarked{color:var(--amber)}.att-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}.att-stat{background:var(--bg);padding:12px;border-radius:12px;display:grid;gap:2px}.att-stat strong{font-size:24px}.att-stat span{font-size:12px;text-transform:capitalize;color:var(--muted)}.att-session-head{margin-top:12px}.att-invite{display:block;overflow-wrap:anywhere;font-family:monospace;background:var(--bg);padding:10px;border-radius:10px;margin:6px 0}.team-choice{width:100%;text-align:left;background:var(--jade-soft);color:var(--jade);margin:4px 0}.attendance-main form{gap:8px}.attendance-main #team-content>button{margin-top:10px}.attendance-main #attendance-message{margin:0;color:var(--muted);font-size:13px}@media(max-width:720px){.three-modes a{font-size:12px}.entry-selector{max-width:none}.attendance-main .panel{padding:12px}.att-row .att-actions{flex-wrap:nowrap}.att-actions button{padding:8px;font-size:11px}.att-stat{padding:8px}.att-stat span{font-size:11px}}@media(max-width:360px){.att-row{gap:4px}.att-row strong{font-size:12px}.att-row .att-actions button{padding:7px;font-size:10px}}
 .passport-initial{display:grid;place-items:center;width:56px;height:56px;flex:none;border-radius:50%;background:var(--jade-soft);color:var(--jade);font-size:24px;font-weight:700}.achievement-list{display:grid;gap:0;margin:6px 0 12px}.achievement-item{display:flex;align-items:center;gap:10px;padding:9px 0;box-shadow:inset 0 -.5px 0 var(--line);color:var(--muted)}.achievement-item:last-child{box-shadow:none}.achievement-item strong{display:block;color:var(--ink)}.achievement-item small{display:block}.achievement-item.unlocked .achievement-icon{color:var(--amber)}.achievement-icon{width:24px;text-align:center;font-size:18px}
+
+/* Game suggested by the app's game page (?game=) and QSwipe-branded memory backs */
+.game.suggested{box-shadow:inset 0 0 0 2px var(--jade)}.game.suggested::after{content:'Suggested';font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;color:var(--jade)}
+.memory-card{display:grid;place-items:center;padding:0}.memory-card img{width:44%;max-width:48px;height:auto;border-radius:24%;box-shadow:0 0 0 2px var(--panel);pointer-events:none}
+
+/* Live typing race: lanes with cars that glide by transform, a scrolling passage and live standings */
+.typing-race{display:grid;gap:12px;margin:14px 0}
+.typing-lanes{display:grid;gap:6px}
+.typing-lane{display:grid;grid-template-columns:minmax(0,88px) minmax(0,1fr) 34px;align-items:center;gap:8px;--p:0}
+.typing-name{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.typing-lane.me .typing-name{color:var(--jade)}
+.typing-road{position:relative;height:30px;border-radius:10px;background:var(--bg);box-shadow:inset 0 0 0 .5px var(--line);container-type:inline-size;overflow:hidden}
+.typing-car{position:absolute;left:2px;top:6px;line-height:0;transform:translateX(calc(var(--p) * (100cqw - 44px)));transition:transform .45s cubic-bezier(.2,.8,.2,1);will-change:transform}
+.typing-lane.me .typing-road{box-shadow:inset 0 0 0 1.5px var(--jade)}
+.typing-flag{position:absolute;right:6px;top:4px;bottom:4px;border-left:3px dotted var(--ink)}
+.typing-lane.finished .typing-road{background:var(--jade-soft)}
+.typing-wpm{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.typing-count{min-height:28px;text-align:center;font-size:24px;font-weight:800;color:var(--jade)}
+.typing-passage{margin:0;max-height:5.4em;overflow:hidden;font-size:18px;line-height:1.8em;color:var(--muted);scroll-behavior:smooth}
+.typing-passage .tw{border-radius:4px;padding:0 1px}
+.typing-passage .tw.cur{color:var(--ink);box-shadow:inset 0 -2px 0 var(--jade)}
+.typing-passage .tw.cur.bad{box-shadow:inset 0 -2px 0 #c2410c;color:#c2410c}
+.typing-passage .tw.good{color:var(--jade)}
+.typing-passage .tw.wrong{color:#c2410c;text-decoration:line-through}
+.typing-input{width:100%;font-size:18px;padding:12px 14px;border-radius:12px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--panel);color:var(--ink)}
+.typing-input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--jade)}
+.typing-standings{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.typing-standings li{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto 34px;gap:8px;align-items:center;font-size:13px;padding:6px 8px;border-radius:10px;background:var(--bg)}
+.typing-standings li.me{background:var(--jade-soft)}
+.typing-standings .rank{font-weight:800;color:var(--jade)}
+@media (prefers-reduced-motion:reduce){.typing-car{transition:none}.typing-passage{scroll-behavior:auto}}

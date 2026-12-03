@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter/wght.css';
 import './styles.css';
 import { installRipple } from './ui/ripple';
+import { recentlyTyped } from './ui/typing-guard';
 import { bus } from './bus';
 import { isoDate } from './core/model';
 import { handleCode } from './qr/flows';
@@ -10,7 +11,7 @@ import { $, animateMeters, closeDialog, countUp, hideTooltip, icon, slideFrom, t
 import { attendance } from './views/attendance';
 import { commitments } from './views/commitments';
 import { previewBanner, type Handler, type View } from './views/common';
-import { play } from './views/play';
+import { challengeActions } from './views/engagement';
 import { reports } from './views/reports';
 import { settingsView } from './views/settings';
 import { team } from './views/team';
@@ -18,6 +19,36 @@ import { today } from './views/today';
 import { updates } from './views/updates';
 import { welcome } from './views/welcome';
 import { signin } from './views/signin';
+
+/*
+ * Play (all 15 games, the typing engine, question banks and game art) is its own chunk: it loads on first visit to
+ * Play, or in idle time after start-up, so the pages people open first parse less script on low-end phones. The team
+ * challenge actions stay eager because Today's team-games card uses them.
+ */
+let playView: View | null = null, playLoad: Promise<void> | null = null, playFailed = false;
+function loadPlay(): Promise<void> {
+  return playLoad ??= import('./views/play').then(m => {
+    playView = m.play; playFailed = false;
+    Object.assign(ACTIONS, m.play.actions); Object.assign(INPUTS, m.play.inputs);
+    if (current === play) refresh();
+  }, () => {
+    playLoad = null; playFailed = true;
+    if (current === play) refresh();
+  });
+}
+const play: View = {
+  render(sub) {
+    if (playView) return playView.render(sub);
+    if (!playFailed) void loadPlay();
+    return `<header class="page-head"><div><h1>Play</h1></div></header><section class="card lazy-view" aria-busy="${!playFailed}">${playFailed
+      ? `<p>Games could not load. Check your connection.</p><button class="btn" type="button" data-action="play-retry">${icon('refresh')}Try again</button>`
+      : '<span class="spinner" aria-label="Loading games"></span>'}</section>`;
+  },
+  mount(root, o) { playView?.mount?.(root, o); },
+  unmount() { playView?.unmount?.(); },
+  onKey(e) { return playView?.onKey?.(e) ?? false; },
+  actions: { ...challengeActions, 'play-retry': () => { playFailed = false; refresh(); } },
+};
 
 const VIEWS: Record<string, View> = { today, attendance, commitments, reports, team, updates, play, settings: settingsView, welcome, signin };
 const ACTIONS: Record<string, Handler> = { ...shellActions };
@@ -119,14 +150,25 @@ function render(animate: boolean) {
   }
 }
 
+/** A selector for a focused control identified only by its action (and value), when that is unique on the page. */
+function actionKey(el: HTMLElement | null): string | null {
+  const a = el?.dataset.action;
+  if (!a) return null;
+  const k = `[data-action="${CSS.escape(a)}"]${el!.dataset.v !== undefined ? `[data-v="${CSS.escape(el!.dataset.v)}"]` : ''}`;
+  return document.querySelectorAll(k).length === 1 ? k : null;
+}
+
 /** Re-render the current page in place, keeping scroll position and focus. */
 function refresh(o: { shell?: boolean; animate?: boolean } = {}) {
   if (o.animate) return render(true);
   const active = document.activeElement as HTMLElement | null;
-  const key = active?.id ? `#${CSS.escape(active.id)}` : active?.dataset.focus ? `[data-focus="${CSS.escape(active.dataset.focus)}"]` : null;
+  const key = active?.id ? `#${CSS.escape(active.id)}` : active?.dataset.focus ? `[data-focus="${CSS.escape(active.dataset.focus)}"]` : actionKey(active);
   const sel = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? [active.selectionStart, active.selectionEnd] : null;
   const y = window.scrollY;
+  // Collapsible panels marked data-keep stay open across re-renders (e.g. changing a setting inside one).
+  const open = [...main.querySelectorAll<HTMLDetailsElement>('details[data-keep][open]')].map(d => d.dataset.keep!);
   paint(false);
+  for (const k of open) main.querySelector(`details[data-keep="${CSS.escape(k)}"]`)?.setAttribute('open', '');
   window.scrollTo({ top: y, behavior: 'instant' });
   if (key) {
     const el = document.querySelector<HTMLElement>(key);
@@ -169,7 +211,7 @@ document.addEventListener('keydown', e => {
   const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.hasWorkspace()) commandPalette(); return; }
-  if (typing || mod || e.altKey || $<HTMLDialogElement>('#dialog')!.open || !S.hasWorkspace() || S.session.route.page === 'welcome') return;
+  if (typing || mod || e.altKey || recentlyTyped() || document.body.classList.contains('typing-focus') || $<HTMLDialogElement>('#dialog')!.open || !S.hasWorkspace() || S.session.route.page === 'welcome') return;
   if (Date.now() - chord < 1200) {
     chord = 0;
     const p = PAGES.find(x => x.key === e.key.toLowerCase());
@@ -228,4 +270,7 @@ if (framedElsewhere()) {
   applyAppearance();
   installRipple();
   onRoute();
+  // Warm the games chunk once the first page is up, so opening Play later is instant.
+  const idle = (cb: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1500));
+  idle(() => { void loadPlay(); });
 }

@@ -20,15 +20,44 @@ export const WORDS = (
   'early course change help line team light water story near city learn green river music quick bright smile happy garden window'
 ).split(' ');
 
+/** Longer words for hard tests (everyday words of six letters or more). */
+export const HARD_WORDS = (
+  'absolute accurate activity adventure afternoon agreement airplane alphabet ambition analysis ancestor announce anything apartment ' +
+  'appetite approach argument arrangement attention audience autumn balance bargain beautiful birthday blanket boundary breakfast ' +
+  'brilliant building calendar campaign capacity captain carefully category celebrate ceremony challenge champion character chemistry ' +
+  'children chocolate citizen climate collection colorful comfortable community complete computer concert confident construct ' +
+  'continue conversation creative crystal curious customer delicate delivery describe designer develop diamond different direction ' +
+  'discover distance document electric elephant elevator emergency energetic engineer envelope equipment evening everyone exercise ' +
+  'experience explorer favorite festival foundation fraction friendly furniture generous geography gigantic gradually grateful ' +
+  'guidance happiness harmony helicopter highlight horizon hospital imagine important increase individual information instrument ' +
+  'interest invention journey keyboard kingdom knowledge landscape language learning library lightning literature magnetic ' +
+  'marathon material measure memorable midnight minimum mountain movement multiply mystery national natural negative neighbor ' +
+  'notebook November numerous observe ordinary original orchestra paragraph particular passenger patience peaceful perfect ' +
+  'personal pineapple planet platform pleasant politics popular positive possible practical precious president principle ' +
+  'probably producer progress project property protect puzzle quality quantity question rainbow reaction recognize recommend ' +
+  'rectangle remember reporter research resource restaurant rhythm sandwich satellite schedule science scientist scramble season ' +
+  'seventeen shoulder signature situation skeleton snowflake software somebody something sparkle special spectacular strategy ' +
+  'strength structure student submarine successful sunflower surprise symphony telephone telescope temperature terrific ' +
+  'thousand thunder together tomorrow tradition treasure triangle umbrella underline universe vacation valuable vegetable ' +
+  'velocity victory village vocabulary volunteer wonderful yesterday'
+).split(' ');
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export const DIFFICULTIES: [Difficulty, string][] = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
+const EASY_WORDS = WORDS.filter(w => w.length <= 5);
+const pool = (d: Difficulty | undefined) => (d === 'easy' ? EASY_WORDS : d === 'hard' ? HARD_WORDS : WORDS);
+
 export const DURATIONS = [60, 180, 300, 600] as const;
 export type Duration = (typeof DURATIONS)[number];
 
-export function makeWords(count: number, rand: (n: number) => number = rollIndex, o: { punctuation?: boolean } = {}): string[] {
-  const out: string[] = [];
+export interface WordOptions { punctuation?: boolean; difficulty?: Difficulty }
+
+export function makeWords(count: number, rand: (n: number) => number = rollIndex, o: WordOptions = {}): string[] {
+  const out: string[] = [], list = pool(o.difficulty);
   let capital = true;
   for (let i = 0; i < count; i++) {
-    let w = WORDS[rand(WORDS.length)]!;
-    if (out.length && w === out[out.length - 1]) w = WORDS[(WORDS.indexOf(w) + 1) % WORDS.length]!;
+    let w = list[rand(list.length)]!;
+    if (out.length && w === out[out.length - 1]) w = list[(list.indexOf(w) + 1) % list.length]!;
     if (o.punctuation) {
       if (capital) { w = w[0]!.toUpperCase() + w.slice(1); capital = false; }
       const r = rand(100);
@@ -49,24 +78,29 @@ export interface TypingTest {
   correctKeys: number;
   combo: number;
   bestCombo: number;
+  /** Correct words in a row typed without a single wrong keystroke (charges specials and nitro). */
+  clean: number;
+  /** A wrong keystroke happened in the current word. */
+  slipped: boolean;
   dashUsed: boolean;
   dashChars: number;
   /** Race progress (correct characters, spaces and dashed words) sampled at every whole second; samples[0] is 0. */
   samples: number[];
   punctuation: boolean;
+  difficulty: Difficulty;
 }
 
 export type TypeEvent =
   | { type: 'char'; index: number; ok: boolean; extra: boolean }
   | { type: 'back'; index: number }
-  | { type: 'word'; ok: boolean; combo: number }
+  | { type: 'word'; ok: boolean; combo: number; clean: number; word: string }
   | { type: 'dash'; chars: number }
   | { type: 'reset' };
 
-export function createTest(durationMs: number, rand: (n: number) => number = rollIndex, o: { punctuation?: boolean } = {}): TypingTest {
+export function createTest(durationMs: number, rand: (n: number) => number = rollIndex, o: WordOptions = {}): TypingTest {
   return {
     words: makeWords(160, rand, o), typed: [], current: '', durationMs, keystrokes: 0, correctKeys: 0, combo: 0, bestCombo: 0,
-    dashUsed: false, dashChars: 0, samples: [0], punctuation: !!o.punctuation,
+    clean: 0, slipped: false, dashUsed: false, dashChars: 0, samples: [0], punctuation: !!o.punctuation, difficulty: o.difficulty ?? 'normal',
   };
 }
 
@@ -75,7 +109,7 @@ export const target = (t: TypingTest) => t.words[t.typed.length] ?? '';
 /** Keeps enough words ahead of the typist; returns the number appended. */
 export function ensureWords(t: TypingTest, rand: (n: number) => number = rollIndex): number {
   if (t.words.length - t.typed.length > 60) return 0;
-  const more = makeWords(120, rand, { punctuation: t.punctuation });
+  const more = makeWords(120, rand, { punctuation: t.punctuation, difficulty: t.difficulty });
   t.words.push(...more);
   return more.length;
 }
@@ -86,7 +120,9 @@ function commit(t: TypingTest): TypeEvent {
   t.current = '';
   t.combo = ok ? t.combo + 1 : 0;
   t.bestCombo = Math.max(t.bestCombo, t.combo);
-  return { type: 'word', ok, combo: t.combo };
+  t.clean = ok && !t.slipped ? t.clean + 1 : 0;
+  t.slipped = false;
+  return { type: 'word', ok, combo: t.combo, clean: t.clean, word };
 }
 
 /**
@@ -104,7 +140,7 @@ export function input(t: TypingTest, value: string): TypeEvent[] {
       }
       const word = target(t), i = t.current.length, ok = word[i] === ch;
       t.keystrokes++;
-      if (ok) t.correctKeys++;
+      if (ok) t.correctKeys++; else t.slipped = true;
       t.current += ch;
       events.push({ type: 'char', index: i, ok, extra: i >= word.length });
     }
@@ -129,6 +165,7 @@ export function dash(t: TypingTest): TypeEvent | null {
   t.dashChars += chars;
   t.typed.push(null);
   t.current = '';
+  t.slipped = false;
   return { type: 'dash', chars };
 }
 
@@ -221,4 +258,31 @@ export function sanitizeTypingBests(input: unknown): TypingBests {
     out[`${d}`] = { wpm: wpm!, accuracy: accuracy!, samples: [...samples] as number[], at: typeof at === 'number' && Number.isFinite(at) ? at : 0 };
   }
   return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Recent results across Classic, Ghost, Racer and Fighter             */
+/* ------------------------------------------------------------------ */
+
+export type TypingMode = 'classic' | 'ghost' | 'racer' | 'fighter';
+export interface TypingRun { mode: TypingMode; secs: number; wpm: number; accuracy: number; errors: number; at: number; place?: number }
+export const HISTORY_LIMIT = 30;
+const MODES: readonly TypingMode[] = ['classic', 'ghost', 'racer', 'fighter'];
+
+export function sanitizeTypingHistory(input: unknown): TypingRun[] {
+  if (!Array.isArray(input)) return [];
+  const int = (x: unknown, max: number) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= max;
+  return input.filter((r): r is TypingRun => !!r && typeof r === 'object'
+    && MODES.includes((r as TypingRun).mode) && int((r as TypingRun).secs, 3600) && int((r as TypingRun).wpm, 400)
+    && int((r as TypingRun).accuracy, 100) && int((r as TypingRun).errors, 100000)
+    && typeof (r as TypingRun).at === 'number' && Number.isFinite((r as TypingRun).at)
+    && ((r as TypingRun).place === undefined || int((r as TypingRun).place, 12)))
+    .slice(0, HISTORY_LIMIT)
+    .map(({ mode, secs, wpm, accuracy, errors, at, place }) => ({ mode, secs, wpm, accuracy, errors, at, ...(place ? { place } : {}) }));
+}
+
+/** Average WPM of the last few runs of a mode, or null; used to compare a result with recent form. */
+export function recentAverage(history: readonly TypingRun[], mode: TypingMode, count = 5): number | null {
+  const runs = history.filter(r => r.mode === mode).slice(0, count);
+  return runs.length ? Math.round(runs.reduce((n, r) => n + r.wpm, 0) / runs.length) : null;
 }

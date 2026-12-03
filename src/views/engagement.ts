@@ -1,13 +1,13 @@
 import {bus} from '../bus';
-import {answerTurn,createTeamRound,leaderboard,milestones,roundScores,points,type TeamRound} from '../core/engagement';
+import {answerTurn,createTeamRound,leaderboard,milestones,roundScores,points,seasonLabel,type Period,type TeamRound} from '../core/engagement';
 import {isoDate} from '../core/model';
 import * as S from '../state/store';
 import { $$,avatar,esc,icon,toast,confetti,sound } from '../ui/kit';
 import type {Handler} from './common';
-let round:TeamRound|null=null,period:'week'|'all'='week',saved=0;
+let round:TeamRound|null=null,period:Period='day',saved=0;
 const players=()=>[S.me(),...S.visiblePeople()].filter((p,i,a)=>a.findIndex(x=>x.id===p.id)===i);
 const name=(id:string)=>S.org().byId.get(id)?.name??'Former player';
-export function clearChallenge(){round=null;saved=0;period='week';}
+export function clearChallenge(){round=null;saved=0;period='day';}
 function stats(){return leaderboard(S.ws().playScores??[],players(),isoDate(),'all');}
 export function engagementSummary(){
  const mine=stats().find(x=>x.person.id===S.me().id);
@@ -18,7 +18,7 @@ export function challengeView(){
  const badges=milestones(mine?.rounds??0,mine?.perfect??0,mine?.points??0);
  let stage='';
  if(!round){
-  stage=`<div class="challenge-intro"><h2>Team challenge</h2><p>2–8 players. Take turns answering five math questions each.</p></div>
+  stage=`<div class="challenge-intro"><h2>Team challenge</h2><p>Daily challenge · 2–8 players take turns answering five questions each. Points count toward today, the week and the season.</p></div>
   <form data-submit="challenge-start"><fieldset class="challenge-players"><legend>Choose players</legend>${players().map((p,i)=>`<label class="challenge-player">${avatar(p,'sm',{round:true})}<span class="grow"><strong>${esc(p.name)}</strong><small>${(S.ws().playScores??[]).some(s=>s.playerId===p.id&&s.day===isoDate())?'Practice only today':'Eligible for points'}</small></span><input type="checkbox" name="challenge-player" value="${esc(p.id)}" ${i<2?'checked':''}></label>`).join('')}</fieldset>
   <button class="btn primary lg block" type="submit" ${players().length<2?'disabled':''}>Start team challenge</button><p class="hint">One scored round per player daily.</p></form>`;
  }else if(round.turn<round.questions.length){
@@ -27,11 +27,11 @@ export function challengeView(){
  }else{
   stage=`<div class="challenge-intro"><span class="engage-emblem" aria-hidden="true">★</span><h2>Team round complete!</h2><p role="status">${saved} scored results saved.</p></div><div class="list">${roundScores(round).sort((a,b)=>b.correct-a.correct).map(s=>`<div class="row"><span class="grow"><strong>${esc(name(s.playerId))}</strong><small>${s.correct}/5 correct</small></span><span class="pill good">${points(s)} possible pts</span></div>`).join('')}</div><button class="btn primary block" type="button" data-action="challenge-reset">Play again</button>`;
  }
- return `<div class="engage-layout"><section class="card challenge-stage">${stage}${S.session.previewId?'<p class="notice">Role preview is practice only. No scores saved.</p>':''}</section><aside class="stack"><section class="card"><div class="card-head"><div><h2>Team leaderboard</h2><p class="sub">This device · visible teammates</p></div><span class="engage-emblem small" aria-hidden="true">♛</span></div><div class="seg" role="group" aria-label="Leaderboard period"><button type="button" data-action="score-period" data-period="week" aria-pressed="${period==='week'}">Last 7 days</button><button type="button" data-action="score-period" data-period="all" aria-pressed="${period==='all'}">Recorded history</button></div><div class="engage-ranks">${leaders.length?leaders.map((x,i)=>`<div class="engage-rank"><span class="rank-number">${i+1}</span>${avatar(x.person,'sm',{round:true})}<span class="grow"><strong>${esc(x.person.name)}</strong><small>${x.rounds} scored rounds</small></span><strong class="score-num">${x.points}<small> pts</small></strong></div>`).join(''):'<p class="muted small">No scores yet.</p>'}</div></section><section class="card"><div class="card-head"><div><h2>Your achievements</h2><p class="sub">${badges.filter(x=>x.unlocked).length}/${badges.length} unlocked · ${mine?.points??0} points</p></div></div><div class="achievement-grid">${badges.map(b=>`<div class="achievement ${b.unlocked?'unlocked':''}"><span aria-hidden="true">${b.symbol}</span><strong>${esc(b.label)}</strong><small>${esc(b.detail)}</small><small>${b.unlocked?'Unlocked':'Locked'}</small></div>`).join('')}</div>${badges[3]?.unlocked?'<div class="reward-frame">♛ Gold frame unlocked</div>':''}<p class="hint">Cosmetic game rewards only.</p></section></aside></div>`;
+ return `<div class="engage-layout"><section class="card challenge-stage">${stage}${S.session.previewId?'<p class="notice">Role preview is practice only. No scores saved.</p>':''}</section><aside class="stack"><section class="card"><div class="card-head"><div><h2>Team leaderboard</h2><p class="sub">This device · visible teammates</p></div><span class="engage-emblem small" aria-hidden="true">♛</span></div><div class="seg" role="group" aria-label="Leaderboard period">${([['day','Today'],['week','7 days'],['season',seasonLabel(isoDate())],['all','All']] as const).map(([v,l])=>`<button type="button" data-action="score-period" data-period="${v}" aria-pressed="${period===v}">${l}</button>`).join('')}</div><div class="engage-ranks">${leaders.length?leaders.map((x,i)=>`<div class="engage-rank"><span class="rank-number">${i+1}</span>${avatar(x.person,'sm',{round:true})}<span class="grow"><strong>${esc(x.person.name)}</strong><small>${x.rounds} scored rounds</small></span><strong class="score-num">${x.points}<small> pts</small></strong></div>`).join(''):'<p class="muted small">No scores yet.</p>'}</div></section><section class="card"><div class="card-head"><div><h2>Your achievements</h2><p class="sub">${badges.filter(x=>x.unlocked).length}/${badges.length} unlocked · ${mine?.points??0} points</p></div></div><div class="achievement-grid">${badges.map(b=>`<div class="achievement ${b.unlocked?'unlocked':''}"><span aria-hidden="true">${b.symbol}</span><strong>${esc(b.label)}</strong><small>${esc(b.detail)}</small><small>${b.unlocked?'Unlocked':'Locked'}</small></div>`).join('')}</div>${badges[3]?.unlocked?'<div class="reward-frame">♛ Gold frame unlocked</div>':''}<p class="hint">Cosmetic game rewards only.</p></section></aside></div>`;
 }
 export const challengeActions:Record<string,Handler>={
  'challenge-start':()=>{const selected=$$<HTMLInputElement>('input[name="challenge-player"]:checked').map(x=>x.value),allowed=new Set(players().map(p=>p.id));if(selected.length<2||selected.length>8||selected.some(x=>!allowed.has(x)))return void toast('Choose 2–8 visible teammates.');round=createTeamRound(selected,crypto.randomUUID(),isoDate());saved=0;bus.refresh();},
  'challenge-answer':el=>{if(!round||Number(el.dataset.turn)!==round.turn)return;const next=answerTurn(round,Number(el.dataset.i));if(next===round)return;round=next;sound.pop();if(round.turn===round.questions.length){saved=S.recordPlayScores(roundScores(round));confetti();}bus.refresh();},
  'challenge-reset':()=>{if(round&&round.turn<round.questions.length&&!confirm('End this round? Unfinished scores are not saved.'))return;round=null;saved=0;bus.refresh();},
- 'score-period':el=>{period=el.dataset.period==='all'?'all':'week';bus.refresh();}
+ 'score-period':el=>{const v=el.dataset.period;period=v==='week'||v==='season'||v==='all'?v:'day';bus.refresh();}
 };

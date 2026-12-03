@@ -2,10 +2,12 @@ const $=s=>document.querySelector(s);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const svg=(tag,attrs={})=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
 const stage=$('#stage'),connection=$('#connection'),message=$('#message');
+let typing={roundId:'',typed:[]},typingTimer=0,typingHold=0;
 let state=null,credential=null,busy=false,available=false,epoch=0,clockOffset=0,raf=0,interval=0,visual=null,renderedKey='',stageKey='',requestAction=null,pendingFlip=null;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const colors=['#187953','#df9f2d','#397cb5','#cb7456','#8065b6','#369a91','#be5876','#6c7a39'];
-const gameName={wheel:'Lucky wheel',race:'Duck race',trivia:'Team trivia',memory:'Memory match',bingo:'Team bingo',charades:'Charades',drawing:'Draw & guess',custom_trivia:'Custom trivia'};
+const gameName={wheel:'Lucky wheel',race:'Duck race',trivia:'Team trivia',memory:'Memory match',bingo:'Team bingo',charades:'Charades',drawing:'Draw & guess',custom_trivia:'Custom trivia',typing:'Typing race'};
+const suggested=new URLSearchParams(location.search).get('game');
 const profileKey='qswipe.player.v1';
 let profile=null,profileSecret=null,profileBusy=false;
 try{const x=localStorage.getItem(profileKey);if(/^[0-9a-f]{64}$/.test(x??''))profileSecret=x;}catch{}
@@ -23,10 +25,10 @@ const connected=t=>{connection.textContent=t;};
 const control=(text,fn,cls='')=>{const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
 const now=()=>Date.now()+clockOffset;
 const name=id=>state?.players.find(x=>x.id===id)?.name??'Player';
-const safeErrors={HOST_MUST_CLOSE:'The host can close the room for everyone.',STROKE_UNAVAILABLE:'Drawing changed or the stroke limit was reached.',INVALID_QUESTION:'Enter a question and four different answers.',LOBBY_CHANGED:'Room changed; try again after synchronization.',GUESS_UNAVAILABLE:'Wait a moment or check whether this round has ended.',PROFILE_DENIED:'Player profile is unavailable. Forget it and create a new one.',BINGO_UNAVAILABLE:'Only mark a called number on your own board.',PROFILE_LIMIT:'Player profile capacity reached.',TOURNAMENT_UNAVAILABLE:'The room changed or a tournament is already active. Wait for synchronization and try again.',CARD_UNAVAILABLE:'That card is no longer available. Wait for the board to refresh.',SKIN_UNAVAILABLE:'Choose a skin while in the lobby.',ROOM_STORE_UNAVAILABLE:'Room storage is temporarily unavailable. Reconnecting…',INVALID_PLAYER:'Use a display name of 1–24 characters.',INVITE_EXPIRED:'Invitation expired or not found.',ROOM_NOT_JOINABLE:'Room is full or a game is in progress.',NAME_TAKEN:'Choose a different display name.',HOST_ONLY:'Only the host can do that.',CANNOT_START:'The room changed. Wait for the latest state.',QUESTION_CLOSED:'This question has closed.',ALREADY_ANSWERED:'Your answer is already recorded.',ROOM_LIMIT:'The staging room limit has been reached.',SLOW_DOWN:'Too many requests. Try again shortly.'};
+const safeErrors={HOST_MUST_CLOSE:'The host can close the room for everyone.',STROKE_UNAVAILABLE:'Drawing changed or the stroke limit was reached.',INVALID_QUESTION:'Enter a question and four different answers.',LOBBY_CHANGED:'Room changed; try again after synchronization.',GUESS_UNAVAILABLE:'Wait a moment or check whether this round has ended.',PROFILE_DENIED:'Player profile is unavailable. Forget it and create a new one.',BINGO_UNAVAILABLE:'Only mark a called number on your own board.',PROFILE_LIMIT:'Player profile capacity reached.',TOURNAMENT_UNAVAILABLE:'The room changed or a tournament is already active. Wait for synchronization and try again.',CARD_UNAVAILABLE:'That card is no longer available. Wait for the board to refresh.',SKIN_UNAVAILABLE:'Choose a skin while in the lobby.',ROOM_STORE_UNAVAILABLE:'Room storage is temporarily unavailable. Reconnecting…',INVALID_PLAYER:'Use a display name of 1–24 characters.',INVITE_EXPIRED:'Invitation expired or not found.',ROOM_NOT_JOINABLE:'Room is full or a game is in progress.',NAME_TAKEN:'Choose a different display name.',HOST_ONLY:'Only the host can do that.',CANNOT_START:'The room changed. Wait for the latest state.',QUESTION_CLOSED:'This question has closed.',ALREADY_ANSWERED:'Your answer is already recorded.',ROOM_LIMIT:'The staging room limit has been reached.',SLOW_DOWN:'Too many requests. Try again shortly.',TOO_FAST:'That was faster than anyone types. Your words are re-sent at a human pace.',TYPING_CLOSED:'The race moved on. Your progress resyncs automatically.'};
 function syncControls(){
  for(const b of document.querySelectorAll('#profile-create button,#profile-content button'))b.disabled=busy||profileBusy||!available||b.dataset.locked==='true';for(const b of document.querySelectorAll('#entry button'))b.disabled=busy||profileBusy||!!resumeId||(!b.closest('.entry-selector')&&!available)||b.dataset.locked==='true';for(const b of document.querySelectorAll('#room button')){if(b.id==='exit')b.disabled=busy;else if(b.classList.contains('memory-card'))b.disabled=!!pendingFlip||(busy&&requestAction!=='state')||b.dataset.locked==='true';else b.disabled=busy||b.dataset.locked==='true';}}
-function reset(text){epoch++;drawActive=false;pendingStroke=null;pendingFlip=null;requestAction=null;stageKey='';keyboardRound='';forgetSession();resumeId=null;state=null;credential=null;busy=false;renderedKey='';stopVisual();visual=null;$('#room').hidden=true;$('#profile-room').open=false;$('#skin-panel').open=false;$('#season-panel').open=false;$('#room-notice').hidden=true;$('#profile-room-content').replaceChildren();lastProfileKey='';lastBoardKey='';$('#entry').hidden=false;$('#qr').replaceChildren();$('#code').textContent='';stage.replaceChildren();$('#players').replaceChildren();$('#teams').replaceChildren();say(text);syncControls();if(profileSecret&&available)loadProfile();}
+function reset(text){epoch++;typing={roundId:'',typed:[]};drawActive=false;pendingStroke=null;pendingFlip=null;requestAction=null;stageKey='';keyboardRound='';forgetSession();resumeId=null;state=null;credential=null;busy=false;renderedKey='';stopVisual();visual=null;$('#room').hidden=true;$('#profile-room').open=false;$('#skin-panel').open=false;$('#season-panel').open=false;$('#room-notice').hidden=true;$('#profile-room-content').replaceChildren();lastProfileKey='';lastBoardKey='';$('#entry').hidden=false;$('#qr').replaceChildren();$('#code').textContent='';stage.replaceChildren();$('#players').replaceChildren();$('#teams').replaceChildren();say(text);syncControls();if(profileSecret&&available)loadProfile();}
 async function send(body,auth=credential){
  if(busy||!available)return;
  const e=epoch,started=Date.now();requestAction=body.action;busy=true;syncControls();
@@ -44,8 +46,8 @@ async function send(body,auth=credential){
   if(body.action!=='state')say('');
   $('#room-notice').textContent=state.notice??'';$('#room-notice').hidden=!state.notice;
   render();
- }catch(err){if(e===epoch){connected('Connection interrupted');say(safeErrors[err.message]??'Connection interrupted. Reconnecting to the saved room; check the server state before retrying.');}}
- finally{if(e===epoch){busy=false;requestAction=null;syncControls();flushStroke();flushFlip();}}
+ }catch(err){if(body.action==='typing_words'){typingHold=Date.now()+1200;if(e===epoch&&['TOO_FAST','TYPING_CLOSED'].includes(err.message)){say(safeErrors[err.message]);return;}}if(e===epoch){connected('Connection interrupted');say(safeErrors[err.message]??'Connection interrupted. Reconnecting to the saved room; check the server state before retrying.');}}
+ finally{if(e===epoch){busy=false;requestAction=null;syncControls();flushStroke();flushFlip();flushTyping();}}
 }
 const cmd=(action,rest={})=>state&&send({action,roomId:state.roomId,...rest});
 function eligibleFlip(p){const q=state?.round;return state?.roomId===p.roomId&&state.phase==='playing'&&q?.game==='memory'&&q.id===p.roundId&&q.turn===p.turn&&!q.locked&&!q.complete&&q.cards[p.card]===null;}
@@ -67,8 +69,9 @@ function updateMemoryBoard(q,phase){
  grid.dataset.turn=String(q.turn);grid.dataset.matched=String(q.matched);
  stage.querySelector('.memory-progress').textContent=q.matched+' / 8 pairs matched · '+(q.complete?'Board complete':q.locked?'Remember the cards…':'Find matching symbols');
  for(const [i,b] of Array.from(grid.children).entries()){
-  const v=q.cards[i],label=v===null?'?':symbols[v];
-  if(b.textContent!==label)b.textContent=label;
+  const v=q.cards[i],label=v===null?'':symbols[v];
+  if(v===null){if(!b.querySelector('img')){b.textContent='';b.append(Object.assign(document.createElement('img'),{src:'../brand.svg',alt:''}));}}
+  else if(b.textContent!==label)b.textContent=label;
   b.classList.toggle('revealed',v!==null);
   b.setAttribute('aria-label','Card '+(i+1)+(v===null?' hidden':', '+symbols[v]));
   b.dataset.locked=String(phase!=='playing'||q.complete||q.locked||v!==null);
@@ -136,8 +139,7 @@ function wheel(q){
   rotor.append(svg('path',{d:'M150 150L'+point(a)+'A140 140 0 '+(b-a>Math.PI?1:0)+' 1 '+point(b)+'Z',fill:colors[i%colors.length],stroke:'#fff','stroke-width':1.5}));
   const text=svg('text',{x:150+98*Math.cos(m),y:150+98*Math.sin(m),'font-size':count>8?10:12,'font-weight':700,fill:'#fff','text-anchor':'middle','dominant-baseline':'middle'});text.textContent=name(q.participants[i]).slice(0,11);rotor.append(text);
  }
- rotor.append(svg('circle',{cx:150,cy:150,r:24,fill:'#12271e',stroke:'#fff','stroke-width':3}));
- n.append(rotor);box.append(n);stage.append(box);visual={type:'wheel',rotor,target:360*5+(360-(q.participants.indexOf(q.winner)+.5)*360/count)%360};
+ n.append(rotor,svg('circle',{cx:150,cy:150,r:24,fill:'#fff',stroke:'#fff','stroke-width':3}),svg('image',{href:'../brand.svg',x:132,y:132,width:36,height:36,'aria-hidden':'true'}));box.append(n);stage.append(box);visual={type:'wheel',rotor,target:360*5+(360-(q.participants.indexOf(q.winner)+.5)*360/count)%360};
 }
 function race(q){
  stage.append(el('p','Race world · '+(q.theme??'pond'),'world-label'));const tracks=[];
@@ -169,17 +171,103 @@ function drawSurface(q,canDraw){
  surface.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.key))return;e.preventDefault();if(pendingStroke||drawActive||state?.phase!=='playing'||state?.round?.id!==q.id)return;const old=[...cursor];if(e.key==='Enter'){sendStroke([old,[Math.min(1000,old[0]+25),old[1]]]);return;}cursor=[Math.max(0,Math.min(1000,cursor[0]+(e.key==='ArrowLeft'?-50:e.key==='ArrowRight'?50:0))),Math.max(0,Math.min(1000,cursor[1]+(e.key==='ArrowUp'?-50:e.key==='ArrowDown'?50:0)))];keyboardCursor=[...cursor];marker.setAttribute('cx',cursor[0]);marker.setAttribute('cy',cursor[1]);if(e.shiftKey)sendStroke([old,cursor]);});
 }
 
+/* Live typing race. The server owns the passage, scoring and standings; this client keeps the words you have typed,
+   sends them in order (in small batches, one request at a time) and redraws lanes, standings and the passage in place so
+   polling never steals focus or clears what you are typing. */
+const TYPING_BATCH=12;
+function typingCar(color){
+ const n=svg('svg',{viewBox:'0 0 40 20',width:36,height:18});
+ n.append(svg('path',{d:'M3 13.5Q3 9.5 8 9l5-4.5h11l6 4.5 6 .8q2.4.5 2.4 3.2v1.6H3Z',fill:color}),svg('path',{d:'M14.5 6h8.5l4.5 3.3H11Z',fill:'#d8eef8'}),
+  svg('circle',{cx:11,cy:15,r:3.6,fill:'#1d2a24'}),svg('circle',{cx:30,cy:15,r:3.6,fill:'#1d2a24'}),svg('circle',{cx:11,cy:15,r:1.4,fill:'#c9d2cd'}),svg('circle',{cx:30,cy:15,r:1.4,fill:'#c9d2cd'}));
+ return n;
+}
+function typingStage(q,phase){
+ if(typing.roundId!==q.id)typing={roundId:q.id,typed:[]};
+ const done=q.mine?.done??0;if(typing.typed.length<done)typing.typed.push(...Array(done-typing.typed.length).fill(null));
+ const box=el('div',undefined,'typing-race');box.dataset.round=q.id;
+ const lanes=el('div',undefined,'typing-lanes');
+ for(const id of q.participants){
+  const lane=el('div',undefined,'typing-lane'+(id===state.me?' me':''));lane.dataset.id=id;
+  const road=el('span',undefined,'typing-road'),car=el('span',undefined,'typing-car');car.append(typingCar(state.players.find(p=>p.id===id)?.team==='amber'?'#df9f2d':'#187953'));car.setAttribute('aria-hidden','true');road.append(car,el('span',undefined,'typing-flag'));
+  lane.append(el('span',name(id)+(id===state.me?' (you)':''),'typing-name'),road,el('b','0','typing-wpm'));lanes.append(lane);
+ }
+ box.append(lanes);
+ if(phase==='playing'){
+  const count=el('div','','typing-count');count.setAttribute('aria-live','polite');
+  const passage=el('p',undefined,'typing-passage');q.words.forEach(w=>passage.append(el('span',w,'tw'),' '));
+  const input=el('input');input.className='typing-input';input.autocomplete='off';input.setAttribute('autocapitalize','off');input.setAttribute('autocorrect','off');input.spellcheck=false;input.maxLength=40;input.enterKeyHint='next';input.disabled=true;input.setAttribute('aria-label','Type the passage. Space or Enter submits each word.');
+  input.addEventListener('paste',e=>e.preventDefault());input.addEventListener('drop',e=>e.preventDefault());
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commitTyping(input,input.value+' ');}});
+  input.addEventListener('input',()=>commitTyping(input,input.value));
+  box.append(count,passage,input);
+ }
+ box.append(el('ol',undefined,'typing-standings'));stage.append(box);
+ if(phase==='playing'){const timer=el('div',undefined,'timer'),bar=el('span');timer.append(bar);stage.append(timer);visual={type:'timer',bar};typingClock(q);}
+ updateTyping(q);
+}
+function commitTyping(input,value){
+ const q=state?.round;if(!q||q.game!=='typing'||state.phase!=='playing'||now()<q.startsAt){input.value='';return;}
+ if(/\s/.test(value)){
+  const parts=value.split(/\s+/),rest=parts.pop();
+  for(const w of parts)if(w&&typing.typed.length<q.words.length)typing.typed.push(w.slice(0,24));
+  input.value=typing.typed.length<q.words.length?rest:'';updateTyping(q);flushTyping();
+ }else markTyping(q,input.value);
+}
+function markTyping(q,value){
+ const cur=stage.querySelector('.typing-passage .tw.cur');if(cur)cur.classList.toggle('bad',!!value&&!q.words[typing.typed.length]?.startsWith(value));
+}
+function flushTyping(){
+ const q=state?.round;if(!q||q.game!=='typing'||state.phase!=='playing'||q.id!==typing.roundId||busy||!available||now()<q.startsAt||Date.now()<typingHold)return;
+ const from=q.mine?.done??0,batch=typing.typed.slice(from,from+TYPING_BATCH);
+ if(batch.length&&!batch.includes(null))cmd('typing_words',{roundId:q.id,from,words:batch});
+}
+function typingClock(q){
+ clearInterval(typingTimer);
+ const tick=()=>{
+  const left=q.startsAt-now(),count=stage.querySelector('.typing-count'),input=stage.querySelector('.typing-input');
+  if(!count||!input){clearInterval(typingTimer);typingTimer=0;return;}
+  if(left>0){count.textContent=String(Math.ceil(left/1000));return;}
+  count.textContent='Go!';clearInterval(typingTimer);typingTimer=0;
+  if(input.disabled&&typing.typed.length<q.words.length){input.disabled=false;input.focus({preventScroll:true});}
+  setTimeout(()=>{if(count.isConnected)count.textContent='';},700);
+ };
+ tick();if(q.startsAt>now())typingTimer=setInterval(tick,200);
+}
+function updateTyping(q){
+ const box=stage.querySelector('.typing-race');if(!box)return;
+ const len=q.words.length,mine=typing.roundId===q.id?typing.typed.length:0;
+ for(const r of q.racers){
+  const lane=box.querySelector('.typing-lane[data-id="'+r.id+'"]');if(!lane)continue;
+  const p=Math.min(1,(r.id===state.me?Math.max(r.done,mine):r.done)/len);
+  lane.style.setProperty('--p',p.toFixed(3));lane.classList.toggle('finished',r.finished);
+  lane.querySelector('.typing-wpm').textContent=String(r.wpm);
+ }
+ const passage=box.querySelector('.typing-passage');
+ if(passage){
+  const spans=passage.children;
+  for(let i=0;i<spans.length;i++){const w=typing.typed[i],sp=spans[i];sp.className='tw'+(i<mine?(w===null?' done':w===q.words[i]?' done good':' done wrong'):i===mine?' cur':'');}
+  const cur=passage.querySelector('.cur');if(cur){const top=cur.offsetTop-passage.offsetTop;passage.scrollTop=Math.max(0,top-cur.offsetHeight);}
+  const input=box.querySelector('.typing-input');
+  if(input&&mine>=len){input.disabled=true;input.value='';input.placeholder='Finished · waiting for the others';}
+ }
+ const list=box.querySelector('.typing-standings');list.replaceChildren();
+ for(const [i,r] of q.racers.entries()){
+  const li=el('li',undefined,r.id===state.me?'me':'');li.append(el('span',String(i+1),'rank'),el('span',name(r.id),'grow'),el('b',r.wpm+' wpm'),el('span',r.accuracy+'%','muted'),el('span',r.finished?'✓':Math.round(100*r.done/len)+'%','muted'));list.append(li);
+ }
+}
+
 function renderStage(){
  if(drawActive)return;const keepDrawingFocus=document.activeElement?.classList.contains('drawing-surface');const oldGuess=stage.querySelector('input[name=guess]');const draftGuess=oldGuess?.value??'',hadFocus=document.activeElement===oldGuess;stopVisual();visual=null;stage.replaceChildren();const s=state,q=s.round;
  if(s.phase==='lobby'){
   heading('Ready for game time?',s.host?'Choose a game once at least two players are in the room.':'Waiting for your host to choose a game.');
-  const grid=el('div',undefined,'game-grid');for(const [game,symbol] of [['wheel','✦'],['race','🦆'],['trivia','?'],['memory','◆'],['bingo','▦'],['charades','✋'],['drawing','✎'],['custom_trivia','✦']]){
-   const b=control(gameName[game],()=>cmd('start',{game,version:state.version}),'game');b.prepend(el('span',symbol));b.dataset.locked=String(!s.host||s.players.length<2||(game==='custom_trivia'&&(s.customCount!==5||s.tournament?.status==='active')));b.disabled=b.dataset.locked==='true';grid.append(b);
+  const grid=el('div',undefined,'game-grid');for(const [game,symbol] of [['wheel','✦'],['race','🦆'],['trivia','?'],['memory','◆'],['bingo','▦'],['charades','✋'],['drawing','✎'],['custom_trivia','✦'],['typing','⌨']]){
+   const b=control(gameName[game],()=>cmd('start',{game,version:state.version}),'game');b.prepend(el('span',symbol));if(game===suggested){b.classList.add('suggested');b.setAttribute('aria-description','Suggested');}b.dataset.locked=String(!s.host||s.players.length<2||(game==='custom_trivia'&&(s.customCount!==5||s.tournament?.status==='active')));b.disabled=b.dataset.locked==='true';grid.append(b);
   }stage.append(grid,el('p','Scores survive reconnects until the room closes or expires.','muted'));return;
  }
- heading(gameName[q.game],['trivia','custom_trivia'].includes(q.game)?'Question '+(q.index+1)+' of 5 · everyone answers independently':s.phase==='playing'?'One shared draw, one shared result.':'Round complete');
+ heading(gameName[q.game],['trivia','custom_trivia'].includes(q.game)?'Question '+(q.index+1)+' of 5 · everyone answers independently':q.game==='typing'&&s.phase==='playing'?'Same words for everyone · Space sends each word':s.phase==='playing'?'One shared draw, one shared result.':'Round complete');
  if(q.game==='wheel')wheel(q);
  if(q.game==='race')race(q);
+ if(q.game==='typing')typingStage(q,s.phase);
  if(['charades','drawing'].includes(q.game)){
   const actor=q.actor===s.me;stage.append(el('p',q.game==='drawing'?(actor?'Draw the secret word. Do not write the answer.':name(q.actor)+' is drawing. Guess the word.'):(actor?'You are the actor. Act out the prompt without speaking.':name(q.actor)+' is acting. Watch in person or on your team call.')));if(q.prompt)stage.append(el('div',q.prompt.toUpperCase(),'charades-prompt'));if(q.game==='drawing'){drawSurface(q,actor&&s.phase==='playing');if(keepDrawingFocus&&actor&&s.phase==='playing')stage.querySelector('.drawing-surface')?.focus({preventScroll:true});}
   const timer=el('div',undefined,'timer'),bar=el('span');timer.append(bar);stage.append(timer);visual={type:'timer',bar};
@@ -192,7 +280,7 @@ function renderStage(){
  }
  if(q.game==='memory'){
   stage.append(el('p','','memory-progress'));const grid=el('div',undefined,'memory-grid');grid.dataset.round=q.id;
-  q.cards.forEach((_,i)=>{const b=control('?',()=>queueFlip(q.id,i),'memory-card');grid.append(b);});stage.append(grid);updateMemoryBoard(q,s.phase);const timer=el('div',undefined,'timer'),bar=el('span');timer.append(bar);stage.append(timer);visual={type:'timer',bar};
+  q.cards.forEach((_,i)=>{const b=control('',()=>queueFlip(q.id,i),'memory-card');grid.append(b);});stage.append(grid);updateMemoryBoard(q,s.phase);const timer=el('div',undefined,'timer'),bar=el('span');timer.append(bar);stage.append(timer);visual={type:'timer',bar};
  }
  if(['trivia','custom_trivia'].includes(q.game)){
   if(q.game==='custom_trivia')stage.append(el('p','Practice only · no points or tournament credit','world-label'));
@@ -202,14 +290,15 @@ function renderStage(){
   if(s.phase==='reveal'&&s.host)stage.append(control('Next question',()=>cmd('next',{roundId:q.id,index:q.index}),'stage-action'));
  }
  if(s.phase==='finished'){
-  stage.append(el('div',q.game==='custom_trivia'?'Custom trivia complete · practice only':q.game==='drawing'?(q.winner?'Draw & guess! '+name(q.winner)+' guessed correctly':'Drawing complete · time up'):q.game==='trivia'?'Trivia complete · scores updated':q.game==='memory'?'Memory match complete · scores updated':q.game==='charades'?(q.winner?'Charades! '+name(q.winner)+' guessed correctly':'Charades complete · time up'):q.game==='bingo'?(q.winner?'Bingo! '+name(q.winner)+' wins!':'Bingo complete · no winner'):'🏆 '+name(q.winner)+' wins!','result'));
-  if(q.game==='race'){const podium=el('div',undefined,'podium');for(const [i,id] of q.order.slice(0,3).entries()){const p=el('div',undefined,'podium-step');p.append(el('strong',String(i+1)),el('span',name(id)));podium.append(p);}stage.append(podium);}
+  stage.append(el('div',q.game==='custom_trivia'?'Custom trivia complete · practice only':q.game==='drawing'?(q.winner?'Draw & guess! '+name(q.winner)+' guessed correctly':'Drawing complete · time up'):q.game==='trivia'?'Trivia complete · scores updated':q.game==='memory'?'Memory match complete · scores updated':q.game==='charades'?(q.winner?'Charades! '+name(q.winner)+' guessed correctly':'Charades complete · time up'):q.game==='bingo'?(q.winner?'Bingo! '+name(q.winner)+' wins!':'Bingo complete · no winner'):q.game==='typing'?'🏆 '+name(q.order[0])+' wins the typing race!':'🏆 '+name(q.winner)+' wins!','result'));
+  if(q.game==='race'||q.game==='typing'){const podium=el('div',undefined,'podium');for(const [i,id] of q.order.slice(0,3).entries()){const p=el('div',undefined,'podium-step');p.append(el('strong',String(i+1)),el('span',name(id)));podium.append(p);}stage.append(podium);}
   if(s.host)stage.append(control('Back to lobby',()=>cmd('lobby',{version:state.version}),'stage-action'));
  }
  if(s.phase==='reveal'&&!s.host)stage.append(el('p','Waiting for the host to continue.','muted'));
  animate();
 }
 function stopVisual(){
+ clearInterval(typingTimer);typingTimer=0;
  if(raf)cancelAnimationFrame(raf);raf=0;stage.classList.remove('motion-running');
 }
 function animate(){
@@ -253,7 +342,8 @@ function render(){
   const q=state.round,localKey=q?.game==='memory'?JSON.stringify([state.roomId,q.id,state.phase,q.turn,q.cards,q.locked,q.complete]):key;
   if(q?.game!=='memory'||localKey!==stageKey){
    const sameMemory=q?.game==='memory'&&state.phase==='playing'&&stage.querySelector('.memory-grid')?.dataset.round===q.id&&!stage.querySelector('.result');
-   if(sameMemory)updateMemoryBoard(q,state.phase);else renderStage();
+   const sameTyping=q?.game==='typing'&&state.phase==='playing'&&stage.querySelector('.typing-race')?.dataset.round===q.id;
+   if(sameMemory)updateMemoryBoard(q,state.phase);else if(sameTyping)updateTyping(q);else renderStage();
    stageKey=localKey;
   }
   drawRoomProfile();

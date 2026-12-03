@@ -29,3 +29,16 @@ describe('team challenge',()=>{
   expect(parseEntries('a'.repeat(60)+'1\n'+'a'.repeat(60)+'2')).toEqual(['a'.repeat(60)]);
  });
 });
+
+it('scores daily and seasonal competitions', async () => {
+  const { leaderboard: board, seasonStart, seasonLabel } = await import('../src/core/engagement');
+  expect(seasonStart('2026-12-03')).toBe('2026-10-01');
+  expect(seasonStart('2026-01-31')).toBe('2026-01-01');
+  expect(seasonLabel('2026-05-10')).toBe('Q2 2026');
+  const p = { id: 'p1', name: 'Sam' } as Parameters<typeof board>[1][number];
+  const s = (day: string, correct: number) => ({ id: `${day}-x`, playerId: 'p1', day, correct, total: 5 as const });
+  const scores = [s('2026-12-03', 5), s('2026-11-01', 2), s('2026-09-30', 1)];
+  expect(board(scores, [p], '2026-12-03', 'day')[0]!.points).toBe(60);
+  expect(board(scores, [p], '2026-12-03', 'season')[0]!.points).toBe(60 + 30);
+  expect(board(scores, [p], '2026-12-03', 'all')[0]!.points).toBe(60 + 30 + 20);
+});
