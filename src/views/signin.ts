@@ -1,6 +1,7 @@
 /** Sign-in screen shown before the app: create a local account, sign in, or try the demo (sample data, kept apart). */
 import { bus } from '../bus';
 import { MIN_PASSWORD } from '../core/account';
+import { STAGING_ENTRY } from '../core/flags';
 import * as S from '../state/store';
 import { $, confirmDialog, esc, icon } from '../ui/kit';
 import { mascot } from '../ui/mascot';
@@ -89,6 +90,7 @@ export const signin: View = {
           <button class="btn primary lg block" id="si-submit" type="submit"><span class="btn-spinner" aria-hidden="true"></span><span class="btn-label">${existing ? 'Sign in' : 'Create account'}</span></button>
         </form>
         <button class="btn block" type="button" data-action="signin-demo">${icon('play')}Try the demo</button>
+        ${STAGING_ENTRY ? `<a class="btn block ghost" href="/staging/">${icon('shield')}Sign in to staging</a>` : ''}
         ${existing ? '<button class="btn sm ghost" type="button" data-action="signin-forgot">Forgot password?</button>' : ''}
         <p class="hint">${existing ? `Without “Keep me signed in”, QSwipe locks after ${S.AUTO_LOCK_MINUTES} minutes away.` : 'Your account and data stay on this device. There is no recovery, so pick a password you will remember.'}</p>
       </section>

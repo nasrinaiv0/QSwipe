@@ -23,6 +23,9 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.install();
   await page.goto(origin);
+  await page.locator('#si-name').waitFor();
+  // A default (production) build carries no links to the staging workspace, which production disables by design.
+  assert.equal(await page.locator('a[href="/staging/"]').count(), 0, 'no staging entry on the sign-in screen');
   await page.locator('#si-name').fill('Alex Rivera');
   await page.locator('#si-pass').fill('fictional-pass');
   await page.locator('#si-pass2').fill('fictional-pass');
@@ -32,6 +35,7 @@ try {
   await page.locator('#owner-level').selectOption('3');
   await page.locator('#create-form button[type=submit]').click();
   await page.locator('.engage-summary').waitFor();
+  assert.equal(await page.locator('a[href="/staging/"]').count(), 0, 'no staging entry in the app shell');
   await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('qswipe-v3')); d.settings.sound = false; localStorage.setItem('qswipe-v3', JSON.stringify(d)); });
   const focused = () => page.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName.toLowerCase()}.${[...a.classList].join('.')}` : ''; });
 
@@ -87,7 +91,7 @@ try {
   assert.equal(await page.locator('.mm-board').getAttribute('role'), 'group');
 
   assert.deepEqual(errors, []);
-  console.log('Game accessibility browser passed: Enter on answers and links, radio arrow keys, results focus, memory labels.');
+  console.log('Game accessibility browser passed: Enter on answers and links, radio arrow keys, results focus, memory labels, no staging links in a default build.');
 } finally {
   await browser?.close();
   server.kill();
