@@ -19,7 +19,7 @@ The per-phase documents (`P0_P2_HARDENING_20261124.md` through `ADVANCED_WORKFOR
 | #13 | R01 authenticated attendance adapter and verified workspace entry |
 | #14 | Server-managed invitations, membership lifecycle and shift eligibility |
 | #15 | Recurring shifts, versioned edits, leave, holidays, transfers and historical reporting |
-| #16 | Leave requests and approvals, future transfers, regional calendar, and the offline NForce attendance contract |
+| #16 | Leave requests and approvals, future transfers and a regional calendar. Its offline NForce export contract was removed afterwards: QSwipe does not integrate with NForce. |
 | #24 | Codex handover documents (`docs/codex/`, `AGENTS.md`), unchanged |
 
 PRs #18–#23 needed no merge: everything in them was already on `main`.
@@ -77,7 +77,6 @@ An independent Claude review covered architecture, frontend optimisation, animat
 **Not changed (recorded):**
 - **Code style.** The chain's long one-line modules are not type-checked.
 - **Repeated SQL.** Some SQL functions are redefined across phase files, so their application order matters.
-- **Unused contract.** `lib/integration/nforce-contract.js` is used only by tests.
 - **Eager loading.** The staging page loads all its modules before learning staging is off.
 - **Entry animations.** Rows replay their entry animation on re-render; reduced motion is respected.
 - **Handover instructions.** The root `AGENTS.md` and `docs/codex/START_HERE.md` from #24 still describe the pre-merge release hold. They are kept unchanged, as merged; the owner's request to merge all PRs is what this integration acts on. Whether `AGENTS.md` stays as standing agent instructions on `main` is an owner decision.
@@ -96,5 +95,5 @@ These are carried over from the phase documents and remain owner decisions:
 - a dedicated staging Supabase project, provisioned and approved, with the staging variables scoped in Vercel to one preview branch or a custom environment rather than to every preview;
 - MFA enrolment, recovery and abuse controls tested with real providers;
 - real-device camera, IME and offline-vault verification;
-- legal and privacy review for leave, holidays and the NForce attendance contract. The NForce contract is offline only: no connection, credentials or payroll computation exist;
+- legal and privacy review for leave and holidays;
 - a production adapter, which is deliberately absent. `stagingConfiguration` must never be widened to production just to ship.
