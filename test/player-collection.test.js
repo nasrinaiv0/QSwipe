@@ -11,7 +11,7 @@ test('profile isolation, bingo, daily reward, custom tournament history and rest
  try{let svc=createPersistentRoomService(createFileStore(path),opt);
  const a=await svc.command({action:'profile_create',name:'Alex'}),b=await svc.command({action:'profile_create',name:'Jamie'});
  await assert.rejects(()=>svc.command({action:'profile_state'},'0'.repeat(64)),{code:'PROFILE_DENIED'});
- await assert.rejects(()=>svc.command({action:'profile_mascot',mascot:'star'},a.profileCredential),{code:'MASCOT_LOCKED'});
+ await assert.rejects(()=>svc.command({action:'profile_mascot',mascot:'star'},a.profileCredential),{code:'INVALID_COMMAND'});
  const host=await svc.command({action:'create_profile',team:'jade'},a.profileCredential),roomId=host.state.roomId;
  const guest=await svc.command({action:'join_profile',team:'amber',invite:host.state.invite},b.profileCredential);
  await assert.rejects(()=>svc.command({action:'join_profile',team:'amber',invite:host.state.invite},a.profileCredential),{code:'NAME_TAKEN'});
@@ -29,13 +29,13 @@ test('profile isolation, bingo, daily reward, custom tournament history and rest
   if(i<2)s=await run('lobby',{version:s.version});
  }
  assert.equal(s.profile.history.length,1);assert.equal(s.profile.history[0].trophyName,'Orion Champion');assert.equal(s.profile.history[0].points,120);
- assert.equal(s.profile.collection.filter(x=>x.unlocked).length,8);
+ assert.deepEqual(s.profile.achievements.filter(x=>x.unlocked).map(x=>x.id),['first','regular','century','bingo','champion']);assert.equal(s.profile.collection,undefined);assert.equal(s.profile.mascot,undefined);
  assert.equal((await run('state',{},guest)).profile.points,0);
  await svc.command({action:'close',roomId},host.credential);
  svc=createPersistentRoomService(createFileStore(path),opt);
  const p=(await svc.command({action:'profile_state'},a.profileCredential)).profile;
  assert.equal(p.points,145);assert.equal(p.history.length,1);assert.equal(p.history[0].won,true);
- assert.equal((await svc.command({action:'profile_mascot',mascot:'star'},a.profileCredential)).profile.mascot,'star');
+ await assert.rejects(()=>svc.command({action:'profile_mascot',mascot:'star'},a.profileCredential),{code:'INVALID_COMMAND'});assert.equal(p.achievements.length,5);
  assert.equal((await svc.command({action:'profile_state'},b.profileCredential)).profile.history[0].won,false);
  t+=86400000;assert.equal((await svc.command({action:'profile_state'},a.profileCredential)).profile.daily.completed,false);
  const raw=await readFile(path,'utf8');assert.ok(!raw.includes(a.profileCredential));assert.ok(!raw.includes(b.profileCredential));
