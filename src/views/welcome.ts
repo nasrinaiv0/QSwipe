@@ -1,5 +1,6 @@
 /** First run: create a workspace or join one by scanning an invite. */
 import { bus } from '../bus';
+import { STAGING_ENTRY } from '../core/flags';
 import { createWorkspace, PRESETS } from '../core/model';
 import type { Level, Preset } from '../core/types';
 import * as S from '../state/store';
@@ -27,6 +28,7 @@ export const welcome: View = {
         <div class="onboard-brand">${mascot('hi', { size: 44 })}<strong>QSwipe</strong></div>
         ${back ? `<a class="btn ghost" href="#/today">${icon('chevronLeft')}Back to ${esc(S.cfg().name)}</a>` : ''}
       </div>
+      ${STAGING_ENTRY ? `<section class="card" aria-label="Verified workspace"><div class="card-head"><div><h2>Verified workspace</h2><p class="sub">Invited test accounts only. Opens the server-authorized staging workspace.</p></div><a class="btn primary" href="/staging/">Sign in to staging</a></div></section>` : ''}
       <div class="onboard-grid">
         <section class="card" aria-labelledby="create-h">
           <div class="card-head"><div><h2 id="create-h">Create a workspace</h2></div></div>
