@@ -32,6 +32,6 @@
 - Confirm employee/manager access using authenticated identities on a backend, not *Preview as* or demo role selection.
 - Verify scoped branches across Business, School, Government and Custom workspaces.
 - Verify that simultaneous manager/employee attendance updates cannot race or overwrite each other.
-- Confirm leave and correction approvals create immutable audit events and notify the subject.
+- Confirm correction approvals create immutable audit events and notify the subject.
 - Ensure that uploaded profile images have access rules, retention limits, virus/type checks and deletion options.
 - Test RTL/long names, tab/screen-reader navigation and all supported mobile sizes.

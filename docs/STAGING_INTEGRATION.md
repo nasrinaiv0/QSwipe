@@ -5,7 +5,7 @@ On 2026-12-03 the owner asked for all open PRs to be merged, fixed and improved.
 - what stays switched off in production;
 - the gates that still apply before any of it handles real people or data.
 
-The per-phase documents (`P0_P2_HARDENING_20261124.md` through `ADVANCED_WORKFORCE_STAGING.md`) and the handover in `docs/codex/` describe each phase as it was written. Their "HOLD" wording is about the state before this merge.
+The per-phase documents (`P0_P2_HARDENING_20261124.md` through `R01_BACKEND_ADAPTER.md`) and the handover in `docs/codex/` describe each phase as it was written. Their "HOLD" wording is about the state before this merge.
 
 ## What is on main
 | PR | Content |
@@ -17,12 +17,35 @@ The per-phase documents (`P0_P2_HARDENING_20261124.md` through `ADVANCED_WORKFOR
 | #11 | P6 encrypted offline draft vault, scoped approval inbox and MFA |
 | #12 | P7 release readiness, reconciliation and the migration/rollback runbook |
 | #13 | R01 authenticated attendance adapter and verified workspace entry |
-| #14 | Server-managed invitations, membership lifecycle and shift eligibility |
-| #15 | Recurring shifts, versioned edits, leave, holidays, transfers and historical reporting |
-| #16 | Leave requests and approvals, future transfers and a regional calendar. Its offline NForce export contract was removed afterwards: QSwipe does not integrate with NForce. |
+| #14 | Server-managed invitations, membership lifecycle and shift scheduling. **Removed afterwards** (see below). |
+| #15 | Recurring shifts, versioned edits, leave, holidays, transfers and historical reporting. **Removed afterwards.** |
+| #16 | Leave requests and approvals, future transfers, a regional calendar and an offline NForce export contract. **Removed afterwards.** |
 | #24 | Codex handover documents (`docs/codex/`, `AGENTS.md`), unchanged |
 
 PRs #18–#23 needed no merge: everything in them was already on `main`.
+
+## Removed after integration: HR features and NForce
+QSwipe keeps attendance and does no HR or payroll work, so two things were taken out after the merge:
+- **NForce.** The QSwipe-to-NForce export contract from #16 is gone. QSwipe does not integrate with NForce.
+- **HR phases.** The ONBOARDING, WORKFORCE and ADVANCED phases (#14–#16) are removed as a whole: code, endpoints, staging panels, SQL, tests and docs. That covers:
+  - leave requests and approvals;
+  - employee transfers;
+  - holiday calendars;
+  - shift scheduling and recurring shifts;
+  - historical workforce reports;
+  - server-managed invitations and member suspension.
+
+  Invitations and suspension were in the same phase and SQL script as shift scheduling, so they went with it. All of this remains in git history if it is ever wanted back.
+
+What stays is attendance:
+- P0–P2: identity and role-based access;
+- P3: atomic attendance with QR passes;
+- P4: corrections with maker-checker approval;
+- P5: the attendance workspace;
+- P6: encrypted offline drafts, the approval inbox and MFA;
+- the R01 QR attendance adapter.
+
+None of the removed phases had been applied to any database. The phases were cumulative, so removing the last three leaves the earlier ones unchanged.
 
 ## Off in production, by design
 - **API.** One Vercel function, `api/staging/[endpoint].js`, serves every `/api/staging/*` endpoint.
@@ -34,7 +57,7 @@ PRs #18–#23 needed no merge: everything in them was already on `main`.
   - Unknown endpoint names return 404.
 
   Production answers `503 STAGING_DISABLED` to every endpoint and method, even if staging secrets were copied; `test/staging-dispatch.test.js` checks this. The endpoints live in `lib/staging/endpoints/`, so a new endpoint is gated by construction. The deployment has 3 functions instead of 12, which matters because the Hobby plan caps a deployment at 12.
-- **Phase flags.** Each phase also needs its own preview flag (`QSWIPE_STAGING_P3_ENABLED` … `QSWIPE_STAGING_ADVANCED_ENABLED`) and its database gate. All of them default to off. A phase is on only when it and every earlier phase are on (`phaseEnabled`).
+- **Phase flags.** Each phase also needs its own preview flag (`QSWIPE_STAGING_P3_ENABLED` … `QSWIPE_STAGING_ADAPTER_ENABLED`) and its database gate. All of them default to off. A phase is on only when it and every earlier phase are on (`phaseEnabled`).
 - **App links.** Entry links from the app (sign-in screen, welcome, sidebar, top bar) are built only when `VITE_QSWIPE_STAGING_ENTRY=true`. Set that for preview builds only. A Vercel production build ignores the variable even if it is set for every environment, so production users never see a link to a disabled page. `test/browser/game-a11y.mjs` checks that a default build has none.
 - **Database.** No database changes run automatically:
   - The new SQL lives in `supabase/staging/` and is outside automatic migration discovery.
@@ -82,12 +105,21 @@ An independent Claude review covered architecture, frontend optimisation, animat
 - **Handover instructions.** The root `AGENTS.md` and `docs/codex/START_HERE.md` from #24 still describe the pre-merge release hold. They are kept unchanged, as merged; the owner's request to merge all PRs is what this integration acts on. Whether `AGENTS.md` stays as standing agent instructions on `main` is an owner decision.
 
 ## Evidence
+**Integration (PR #31).**
 - **Local.**
-  - `npm run check`: typecheck, 103 Vitest tests, and the node tests (62 of them in `test/staging-*.test.js`), then the build.
+  - `npm run check`, with 103 Vitest tests and 62 node staging tests.
   - All 11 game and room browser suites on a default build.
-  - On a flag build: `staging-entry` and the staging browser suite in all 6 configurations (P5 through Advanced).
-  - The full `postgres-authorization` job on a disposable local PostgreSQL 16, every suite passing from P0 through the advanced workforce assertions (CI runs PostgreSQL 17).
-- **CI and review.** Exact-head CI and the independent review are recorded on the integration PR.
+  - The staging browser suite in all 6 configurations at the time.
+  - The full `postgres-authorization` job on a local PostgreSQL 16.
+- **CI and review.** Exact-head CI and the independent review are recorded on PR #31.
+
+**After the HR removal.**
+- `npm run check`: typecheck, 103 Vitest tests, 83 node tests (81 pass, 2 skipped; 53 of them in `test/staging-*.test.js`), then the build.
+- On a flag build:
+  - `staging-entry`;
+  - the staging browser suite in its 3 remaining configurations (P5, P6 and R01) at 1280, 390 and 320 px.
+- The trimmed `postgres-authorization` job on a local PostgreSQL 16, with every suite passing from P0 through the P7 reconciliation.
+- Exact-head CI is recorded on the removal PR.
 
 ## Still required before real use
 These are carried over from the phase documents and remain owner decisions:
@@ -95,5 +127,5 @@ These are carried over from the phase documents and remain owner decisions:
 - a dedicated staging Supabase project, provisioned and approved, with the staging variables scoped in Vercel to one preview branch or a custom environment rather than to every preview;
 - MFA enrolment, recovery and abuse controls tested with real providers;
 - real-device camera, IME and offline-vault verification;
-- legal and privacy review for leave and holidays;
+- legal and privacy review of the attendance records (retention, notices and access rights);
 - a production adapter, which is deliberately absent. `stagingConfiguration` must never be widened to production just to ship.

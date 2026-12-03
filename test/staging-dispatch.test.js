@@ -63,7 +63,7 @@ test('a preview deployment served on the production domain stays disabled', asyn
 
 test('unknown endpoint names are 404 in preview, including prototype keys', async () => {
   await withEnv(preview, async () => {
-    for (const path of ['/api/staging/', '/api/staging/missing', '/api/staging/__proto__', '/api/staging/constructor', '/api/staging/toString', '/api/staging/Config', '/api/staging/config.js', '/api/staging/config/extra']) {
+    for (const path of ['/api/staging/', '/api/staging/missing', '/api/staging/__proto__', '/api/staging/constructor', '/api/staging/toString', '/api/staging/Config', '/api/staging/config.js', '/api/staging/config/extra', '/api/staging/onboarding', '/api/staging/workforce', '/api/staging/advanced']) {
       const res = await call('GET', path);
       assert.equal(res.statusCode, 404, path);
       assert.equal(res.body.error, 'NOT_FOUND');
@@ -72,16 +72,16 @@ test('unknown endpoint names are 404 in preview, including prototype keys', asyn
 });
 
 test('phases switch on in rollout order, and the config endpoint reports them through the dispatcher', async () => {
-  assert.equal(phaseEnabled('ADVANCED', flags), true);
+  assert.equal(phaseEnabled('ADAPTER', flags), true);
   assert.equal(phaseEnabled('ADAPTER', { ...flags, QSWIPE_STAGING_P5_ENABLED: 'false' }), false, 'a later phase needs every earlier one');
-  assert.equal(phaseEnabled('P4', { ...flags, QSWIPE_STAGING_ADVANCED_ENABLED: 'false' }), true);
+  assert.equal(phaseEnabled('P4', { ...flags, QSWIPE_STAGING_ADAPTER_ENABLED: 'false' }), true);
   assert.throws(() => phaseEnabled('P9', flags), /Unknown staging phase/);
-  await withEnv({ ...preview, QSWIPE_STAGING_ONBOARDING_ENABLED: 'false' }, async () => {
+  for (const removed of ['ONBOARDING', 'WORKFORCE', 'ADVANCED']) assert.throws(() => phaseEnabled(removed, flags), /Unknown staging phase/, `${removed} was removed`);
+  await withEnv({ ...preview, QSWIPE_STAGING_ADAPTER_ENABLED: 'false' }, async () => {
     const res = await call('GET', '/api/staging/config');
     assert.equal(res.statusCode, 200);
-    assert.deepEqual(
-      [res.body.workspaceEnabled, res.body.securityEnabled, res.body.adapterEnabled, res.body.onboardingEnabled, res.body.workforceEnabled, res.body.advancedEnabled],
-      [true, true, true, false, false, false]);
+    assert.deepEqual([res.body.workspaceEnabled, res.body.securityEnabled, res.body.adapterEnabled], [true, true, false]);
+    for (const key of ['onboardingEnabled', 'workforceEnabled', 'advancedEnabled']) assert.equal(key in res.body, false, key);
     assert.equal(res.headers['Cache-Control'], 'no-store, private');
   });
 });
