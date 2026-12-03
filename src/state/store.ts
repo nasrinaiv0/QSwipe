@@ -3,7 +3,7 @@ import { addScore, type PlayScore } from '../core/engagement';
 /** Application state: persisted AppData plus session UI state, selectors and permission-checked mutations. */
 import { acceptReceipt, createInvite, joinFromInvite, verifyPass, type InviteCode, type PassCode, type ReceiptCode } from '../core/codes';
 import { emptyAppData, sanitizeAppData, sanitizeSettings, STORAGE_KEY } from '../core/data';
-import { createAccount, verifyPassword } from '../core/account';
+import { createAccount, verifyPassword, failedAttempt, ITERATIONS, lockedFor, rehash, sanitizeThrottle, type Throttle } from '../core/account';
 import { createDemoData } from '../core/demo';
 import { duckKey, MAX_SAVED_LOOKS, sanitizeLook, type DuckLook } from '../core/ducks';
 import { sanitizeQuestion } from '../core/games';
@@ -71,10 +71,50 @@ export async function signUp(name: string, password: string, remember: boolean) 
   flush(true);
   markSignedIn(remember);
 }
-export async function signIn(password: string, remember: boolean): Promise<boolean> {
+const THROTTLE_KEY = 'qswipe-auth-throttle';
+const readThrottle = (): Throttle => safe(() => sanitizeThrottle(JSON.parse(localStorage.getItem(THROTTLE_KEY) ?? 'null')), { fails: 0, until: 0 });
+/** Milliseconds until another password attempt is allowed (0 when not locked). */
+export const signInLockedFor = () => lockedFor(readThrottle(), Date.now());
+
+export async function signIn(password: string, remember: boolean): Promise<'ok' | 'wrong' | 'locked'> {
+  if (signInLockedFor() > 0) return 'locked';
   const acct = realAccount();
-  if (!acct || !(await verifyPassword(acct, password))) return false;
+  if (!acct || !(await verifyPassword(acct, password))) {
+    safe(() => localStorage.setItem(THROTTLE_KEY, JSON.stringify(failedAttempt(readThrottle(), Date.now()))), undefined);
+    return 'wrong';
+  }
+  safe(() => localStorage.removeItem(THROTTLE_KEY), undefined);
+  if (acct.iterations < ITERATIONS) { data.account = await rehash(acct, password); flush(true); }
   markSignedIn(remember);
+  return 'ok';
+}
+
+/** Returns an error message, or null when the password was changed. */
+export async function changePassword(current: string, next: string): Promise<string | null> {
+  const acct = account();
+  if (!acct) return 'There is no account on this device.';
+  if (signInLockedFor() > 0) return 'Too many wrong passwords. Try again in a moment.';
+  if (!(await verifyPassword(acct, current))) {
+    safe(() => localStorage.setItem(THROTTLE_KEY, JSON.stringify(failedAttempt(readThrottle(), Date.now()))), undefined);
+    return 'Your current password is not right.';
+  }
+  if (next === current) return 'Choose a password you have not used here.';
+  data.account = await rehash(acct, next);
+  flush(true);
+  return null;
+}
+
+/** Remembered sign-ins ("Keep me signed in") are never auto-locked. */
+export const isRemembered = () => safe(() => localStorage.getItem(AUTH_KEY) === '1', false);
+export const AUTO_LOCK_MINUTES = 15;
+let hiddenAt = 0;
+export function noteHidden() { hiddenAt = Date.now(); }
+/** Locks the app when it sat in the background for too long (tab-only sign-ins). Returns true if it locked. */
+export function lockIfIdle(): boolean {
+  const away = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
+  if (away < AUTO_LOCK_MINUTES * 60_000 || isDemo() || isRemembered() || !isSignedIn()) return false;
+  signOut();
   return true;
 }
 function markSignedIn(remember: boolean) {
@@ -95,7 +135,7 @@ export function endDemo() {
 }
 /** Forgotten password on a local account: the only recovery is erasing this device's QSwipe data. */
 export function eraseDevice() {
-  safe(() => { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(AUTH_KEY); sessionStorage.clear(); }, undefined);
+  safe(() => { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(AUTH_KEY); localStorage.removeItem(THROTTLE_KEY); sessionStorage.clear(); }, undefined);
   data = emptyAppData();
 }
 
@@ -527,11 +567,37 @@ export function setGameEntries(text: string) { ws().gameEntries = text.slice(0, 
 export function setTriviaBest(pct: number) { if (pct > data.triviaBest) { data.triviaBest = pct; persist(); } }
 /** Saves a typing result if it beats the stored best for that test length; returns true for a new personal best. */
 export function setTypingBest(seconds: number, rec: import('../core/typing').TypingRecord): boolean {
+  if (session.previewId) return false;
   const key = String(seconds) as `${import('../core/typing').Duration}`, prev = data.typing[key];
   if (prev && prev.wpm >= rec.wpm) return false;
   data.typing[key] = rec;
   persist();
   return true;
+}
+
+/** Adds a typing result to the recent history (newest first, capped). */
+export function recordTypingRun(run: import('../core/typing').TypingRun) {
+  if (session.previewId) return;
+  data.typingHistory = [run, ...(data.typingHistory ?? [])].slice(0, 30);
+  persist();
+}
+export const typingHistory = () => data.typingHistory ?? [];
+export const gameBest = (key: string) => data.gameBests?.[key] ?? 0;
+/** Stores a game record when it improves on the saved one; `lower` marks records where smaller is better. Returns true for a new record. */
+export function setGameBest(key: string, value: number, lower = false): boolean {
+  if (session.previewId) return false;
+  const prev = data.gameBests?.[key];
+  if (!Number.isInteger(value) || value < 0 || (prev !== undefined && (lower ? value >= prev : value <= prev))) return false;
+  data.gameBests = { ...(data.gameBests ?? {}), [key]: value };
+  persist();
+  return true;
+}
+
+/** Counts a game event (e.g. fighter wins) in the local records. */
+export function addGameStat(key: string, n = 1) {
+  if (session.previewId) return;
+  data.gameBests = { ...(data.gameBests ?? {}), [key]: Math.min(1_000_000, (data.gameBests?.[key] ?? 0) + n) };
+  persist();
 }
 
 export function replaceData(next: AppData) { data = next; resetSession(); flush(true); }

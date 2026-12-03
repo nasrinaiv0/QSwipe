@@ -1,4 +1,7 @@
 # Creative games — staging only
+
+> **Superseded (2026-12-03, 0.11.0).** The collectible mascot system described below (characters, zodiac set, accessories, collections, mascot rewards) was removed under the revised game requirements. Fighters, cars, racing ducks, profiles, achievements, trophies and leaderboards remain. See [GAMES_AUDIT.md](GAMES_AUDIT.md).
+
 Parent PR #21 2159fad29c5877d2e1a9d09e64f1a5a2f30925a6, CI run 45318726029 passed. No production changes, merge, paid resources, remote migrations or shared backend activation. Existing room engine and snapshot CAS remain canonical.
 Drawing and guessing: 60-second private prompt, server-selected artist, other players guess via existing rate-limited exact-match logic. Shared bounded vector strokes, 0–1000 integer coordinate grid, max 32 strokes × 32 points, 4 palette colors, explicit sequential stroke index to prevent duplicate/reordered writes. Artist only, room/round authorization, no images/files/chat, no persistent drawings outside room lifetime. Pointer/touch and keyboard drawing controls; synchronized via existing polling, not live video. First correct guess +30, artist +20; daily/seasonal eligible. No guess text retained.
 Race environment: host chooses pond, space or garden in lobby; server freezes cosmetic theme per round; no effect on winner/timing. CSS scenery only, no new dependencies.

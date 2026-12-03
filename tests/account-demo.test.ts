@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAccount, sanitizeAccount, verifyPassword } from '../src/core/account';
+import { createAccount, failedAttempt, FREE_TRIES, ITERATIONS, lockedFor, rehash, sanitizeAccount, sanitizeThrottle, verifyPassword } from '../src/core/account';
 import { sanitizeAppData } from '../src/core/data';
 import { createDemoData } from '../src/core/demo';
 
@@ -36,5 +36,39 @@ describe('demo data', () => {
     const clean = sanitizeAppData(JSON.parse(JSON.stringify(d)));
     expect(Object.values(clean.workspaces)[0]!.people.length).toBe(9);
     expect(clean.account).toBeUndefined();
+  });
+});
+
+describe('password hardening', () => {
+  it('uses at least the OWASP PBKDF2-SHA256 iteration count', () => {
+    expect(ITERATIONS).toBeGreaterThanOrEqual(600_000);
+  });
+
+  it('re-hashes with a new salt, keeping the name and creation time', async () => {
+    const old = { ...(await createAccount('Pat Lee', 'secret12', 100_000)), createdAt: 1234 };
+    const next = await rehash(old, 'new-pass-1', 120_000);
+    expect(next).toMatchObject({ name: 'Pat Lee', createdAt: 1234, iterations: 120_000 });
+    expect(next.salt).not.toBe(old.salt);
+    expect(await verifyPassword(next, 'new-pass-1')).toBe(true);
+    expect(await verifyPassword(next, 'secret12')).toBe(false);
+    await expect(rehash(old, '123')).rejects.toThrow();
+  });
+
+  it('allows a few free tries, then locks for longer each time, capped at 15 minutes', () => {
+    let t = { fails: 0, until: 0 };
+    for (let i = 1; i < FREE_TRIES; i++) { t = failedAttempt(t, 0); expect(lockedFor(t, 0)).toBe(0); }
+    t = failedAttempt(t, 0);
+    expect(lockedFor(t, 0)).toBe(30_000);
+    expect(lockedFor(t, 30_000)).toBe(0);
+    t = failedAttempt(t, 0);
+    expect(lockedFor(t, 0)).toBe(60_000);
+    for (let i = 0; i < 20; i++) t = failedAttempt(t, 0);
+    expect(lockedFor(t, 0)).toBe(15 * 60_000);
+  });
+
+  it('sanitises a stored throttle and never trusts a far-future lock beyond the cap', () => {
+    expect(sanitizeThrottle(null)).toEqual({ fails: 0, until: 0 });
+    expect(sanitizeThrottle({ fails: -3, until: 'soon' })).toEqual({ fails: 0, until: 0 });
+    expect(lockedFor(sanitizeThrottle({ fails: 9, until: Number.MAX_SAFE_INTEGER }), 0)).toBe(15 * 60_000);
   });
 });

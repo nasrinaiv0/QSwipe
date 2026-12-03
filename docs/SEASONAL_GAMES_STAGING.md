@@ -1,4 +1,7 @@
 # Seasonal games and zodiac collection — staging only
+
+> **Superseded (2026-12-03, 0.11.0).** The collectible mascot system described below (characters, zodiac set, accessories, collections, mascot rewards) was removed under the revised game requirements. Fighters, cars, racing ducks, profiles, achievements, trophies and leaderboards remain. See [GAMES_AUDIT.md](GAMES_AUDIT.md).
+
 Parent PR #20 f7a50603ed44bc437f509b53c3d59adf6ba582e0; exact-head CI succeeded (45315102113). Keep PRs unmerged, no remote SQL, paid resources, production config or connection. Existing guest play and five mascots retained. 
 UI: prioritize game stage above passport/competition; native accessible details disclosure for passport, default collapsed inside room, default open on entry for existing profile enrollment/collection; preserve disclosure state across polls, compact responsive panels, 44px touch targets and reduced motion. Avoid rebuilding passport/leaderboards on every timed bingo call; keep current focus and draft fields where possible. No external animation assets/dependencies.
 Collection: twelve original zodiac vector mascots with distinguishable animal/symbol details and CSS motion; existing five remain. Unlock by completed game counts, not real birthdays or astrology data; accessory options none, scarf, crown and glasses, unlocked by milestones, single equipped accessory persisted server-side. Profile holder only; no monetary value. Keep existing collection API backward-compatible except additional entries.

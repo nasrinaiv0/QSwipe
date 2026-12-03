@@ -1,8 +1,9 @@
 /** Color Rush board: computer opponents, draw and discard piles, your hand, colour picker, "last card" calls and catches. */
 import { bus } from '../bus';
+import { cfg } from '../core/catalog';
 import { rollIndex } from '../core/games';
 import {
-  botChoice, call, canCall, cardLabel, catchable, catchPlayer, drawTurn, MAX_PLAYERS, newRush, pass, play, playable, RUSH_COLORS, top,
+  botChoice, call, canCall, cardLabel, catchable, catchPlayer, drawTurn, HAND_SIZE, MAX_PLAYERS, newRush, pass, play, playable, RUSH_COLORS, top,
   type RushCard, type RushColor, type RushEvent, type RushState,
 } from '../core/rush';
 import type { Person } from '../core/types';
@@ -76,7 +77,7 @@ export function createRush(h: RushHooks) {
       <div class="seg" role="group" aria-label="Opponents">${[1, 2, 3].map(n => `<button type="button" data-action="rush-opp" data-n="${n}" aria-pressed="${r.opp === n}">${n} ${n === 1 ? 'opponent' : 'opponents'}</button>`).join('')}</div>
       <div class="rush-lineup">${[S.me().name, ...opp].map((n, i) => `<span class="rush-player">${avatar(i === 0 ? S.me() : person(n), 'sm', { round: true })}<span class="truncate">${esc(i === 0 ? 'You' : firstName(n))}</span></span>`).join('')}</div>
       <button class="btn primary lg" type="button" data-action="rush-start">${icon('cards')}Deal</button>
-      <details class="rush-rules"><summary>How to play</summary><ul>
+      <details class="rush-rules" data-keep="rush-rules"><summary>How to play</summary><ul>
         <li>Play a card that matches the colour or symbol on the pile, or a wild.</li>
         <li>No match? Draw one. Play it if it fits, or keep it.</li>
         <li><b>Skip</b>, <b>Flip</b> (reverse) and <b>+2</b> hit the next player. <b>+4</b> is a wild that adds four.</li>
@@ -200,7 +201,7 @@ export function createRush(h: RushHooks) {
   function start() {
     if (!h.active()) return;
     stop();
-    r.s = newRush([S.me().name, ...opponents()].slice(0, MAX_PLAYERS));
+    r.s = newRush([S.me().name, ...opponents()].slice(0, MAX_PLAYERS), undefined, cfg<number>('rush', 'hand', HAND_SIZE));
     r.phase = 'play'; r.picking = null; r.msg = ''; r.deal = true; r.bump = -1; r.hit = -1;
     bus.refresh();
     schedule();

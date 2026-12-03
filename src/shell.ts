@@ -130,7 +130,8 @@ function accountMenu() {
     previewable.length ? row({ action: 'open-preview', ic: 'eye', title: 'Preview as…', sub: "See another level's view" }) : '',
   ].join('');
   const session = S.isDemo() ? row({ action: 'demo-exit', ic: 'logout', title: 'Exit demo', sub: 'Sample data is discarded', danger: true })
-    : S.account() ? row({ action: 'sign-out', ic: 'logout', title: 'Sign out', sub: S.account()!.name, danger: true }) : '';
+    : S.account() ? row({ href: '#/settings/account', ic: 'key', title: 'Password & security', sub: S.isRemembered() ? 'Stays signed in on this device' : `Locks after ${S.AUTO_LOCK_MINUTES} min away` })
+      + row({ action: 'sign-out', ic: 'logout', title: 'Sign out', sub: S.account()!.name, danger: true }) : '';
   openDialog({
     label: 'Account',
     html: dialogShell({

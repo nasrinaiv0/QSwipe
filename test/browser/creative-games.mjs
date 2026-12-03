@@ -18,8 +18,8 @@ try{
   await p.locator('#profile-entry > summary').click();
   await p.locator('#profile-create input[name=name]').fill(name);await p.locator('#profile-create input[name=remember]').check();await p.getByRole('button',{name:'Create player profile'}).click();await p.locator('#profile-content .passport-head h2').filter({hasText:name}).waitFor();
  }
- await profile(host,'Alex');await host.getByRole('button',{name:'High five mascot'}).click();await host.getByText('✦ High five!',{exact:true}).waitFor();
- await host.screenshot({path:'creative-previews/01-interactive-mascot.png',fullPage:true,animations:'disabled'});
+ await profile(host,'Alex');await host.locator('#profile-content .passport-initial').waitFor();assert.equal(await host.locator('.collectible, .mascot-touch, .zodiac-details, .accessories').count(),0);
+ await host.screenshot({path:'creative-previews/01-player-profile.png',fullPage:true,animations:'disabled'});
  await host.locator('#create button').click();await host.locator('#invite-panel').waitFor();const invite=await host.locator('#code').textContent();
  await profile(guest,'Jamie',invite);await guest.locator('#join button').click();await guest.locator('#room').waitFor();await host.waitForFunction(()=>document.querySelector('#count').textContent==='2 / 12');
  await host.locator('.game-settings > summary').click();
@@ -62,7 +62,7 @@ try{
   if(i<4)await host.getByRole('button',{name:'Next question'}).click();
  }
  await host.getByText('Custom trivia complete · practice only',{exact:true}).waitFor();await host.getByRole('button',{name:'Close room',exact:true}).click();await host.reload();await host.locator('#profile-entry > summary').click();await host.locator('#profile-content .passport-head').waitFor();
- await host.getByRole('button',{name:'Comet pin',exact:true}).click();await host.getByText('Comet pin ✓',{exact:true}).waitFor();await host.screenshot({path:'creative-previews/07-seasonal-reward.png',fullPage:true,animations:'disabled'});
+ assert.match(await host.locator('#profile-content').textContent(),/Season \d{4}-\d{2} · \d+ pts/);assert.equal(await host.locator('.collectible, .mascot-touch, .zodiac-details, .accessories').count(),0);await host.screenshot({path:'creative-previews/07-season-standing.png',fullPage:true,animations:'disabled'});
  for(const p of pages)assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- assert.deepEqual(errors,[]);console.log('Creative games browser passed: mascot reaction, race worlds, pointer/keyboard drawing, practice trivia and seasonal reward.');
+ assert.deepEqual(errors,[]);console.log('Creative games browser passed: player profile without mascots, race worlds, pointer/keyboard drawing, practice trivia and season standing.');
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

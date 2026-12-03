@@ -89,7 +89,7 @@ try{
  try{
   await Promise.race([pollSeen,new Promise((_,reject)=>setTimeout(()=>reject(Error('Expected memory state poll')),6000))]);
   assert.equal(await card(host,0).isEnabled(),true,'eligible card remains available during poll');
-  await card(host,0).click({timeout:3000});assert.equal(await card(host,0).textContent(),'?','no optimistic reveal');
+  await card(host,0).click({timeout:3000});assert.equal(await card(host,0).textContent(),'','no optimistic reveal');assert.equal(await card(host,0).locator('img').count(),1,'hidden card keeps its QSwipe back');
   assert.equal(await card(host,1).isDisabled(),true,'only one queued selection');
   await card(guest,0).click();await ack(guest,1,0);
  }finally{unblock();}
