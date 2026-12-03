@@ -167,7 +167,7 @@ Online, the live typing race puts cars in lanes for 2–12 players. Nitro and da
 | `test/browser/typing-games.mjs` (new) | pass at 1280 light and 320 dark, 3 of 3 consecutive runs. Covers Classic solo and pass-and-play, Ghost, Fighter (teams, special, KO or timeout), Racer (nitro, dash, finish), history and bests, and stray keys after the finish. |
 | `test/browser/live-typing.mjs` (new) | pass. Two independent sessions (1280 light, 360 dark); shared passage, countdown lock, cross-session progress, reload resume, server placings and points. |
 | `team-play`, `live-rooms`, `creative-games`, `seasonal-games`, `consolidation`, `shared-attendance`, `player-collection` | all pass |
-| Manual drive of all 15 games at 390, 1280 and 390 dark | no page errors and no horizontal overflow. Contact sheets are attached to the PR. |
+| Manual drive of all 15 games at 390, 1280 and 390 dark | no page errors and no horizontal overflow. CI uploads the suite screenshots as `qswipe-typing-games-previews`, `qswipe-live-typing-previews` and the existing preview artifacts. |
 | Play chunk blocked, then retried | "Games could not load" with a working Try again |
 
 Exact-head CI and the independent review are recorded in the PR.

@@ -114,6 +114,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
+          name: qswipe-typing-games-previews
+          path: typing-games-previews/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qswipe-live-typing-previews
+          path: live-typing-previews/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
           name: qswipe-live-room-previews
           path: live-room-previews/*.png
           if-no-files-found: warn
