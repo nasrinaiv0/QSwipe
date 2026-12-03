@@ -45,7 +45,11 @@ try{
  await guest.reload();await guest.locator('.typing-input:not([disabled])').waitFor({timeout:10000});
  assert.equal(await guest.locator('.typing-passage .tw.done').count(),4,'progress restored after reload');
  await guest.locator('.typing-input').focus();
+ // Words are batched and a fresh response stands in for a poll, so a racer costs about one request a second.
+ let sent=0;const count=r=>{if(r.url().endsWith('/api/rooms/command'))sent++;};host.on('request',count);const t0=Date.now();
  await Promise.all([type(host,8,25),type(guest,4,25)]);
+ host.off('request',count);const rate=sent/((Date.now()-t0)/1000);
+ assert.ok(rate<=1.4,'about one request a second while racing, got '+rate.toFixed(2)+'/s');console.log('Racing request rate: '+rate.toFixed(2)+'/s');
  for(const p of [host,guest])await p.locator('.podium').waitFor({timeout:15000});
  assert.match(await host.locator('.result').textContent(),/Alex wins the typing race/);
  const points=await host.evaluate(()=>[...document.querySelectorAll('#players .player')].map(n=>n.querySelector('strong').textContent.replace(' · You','')+':'+n.querySelector('.score').textContent));

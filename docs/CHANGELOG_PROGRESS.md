@@ -43,9 +43,25 @@
   - Racer cars no longer advance on retyped letters.
   - Pacer lanes are no longer cut off.
 - **Faster start.** Play loads as its own chunk, on demand or in idle time. The main script fell from 358 kB to 207 kB.
+- **From the independent review and exact-head CI.**
+  - **Live race scoring:** only correct words count. A finish needs 90% correct, and empty words are refused, so junk words can no longer win.
+  - **Live race load:** about one request per second per racer (was 3.2).
+  - **Live room taps:** a tap made during a poll is queued instead of dropped. This was the cause of the one CI failure.
+  - **Keyboard and screen readers:**
+    - Enter reaches focused answers and links.
+    - Arrow keys move through radio groups.
+    - Results take focus after a run.
+    - Memory cards announce "face down" again.
+    - The block prompt is announced.
+  - **Smoother races:** no per-frame layout reads (159 to 60 layouts a second with 12 cars), and fighter meters update only on change.
+  - **Catalog:** player limits and defaults come from the catalog, and a test checks the engines agree.
+  - **Smaller fixes:**
+    - "Preview as…" no longer writes records.
+    - A failed Play load can reload the app.
+    - Larger paint swatches.
 - **Tests.**
   - New unit suites: catalog, fighter, racer, quiz, party and the live typing server.
-  - New browser suites: `typing-games` and `live-typing`.
+  - New browser suites: `typing-games`, `live-typing`, `room-taps` and `game-a11y`.
   - `team-play` updated for the catalog.
   - See [GAMES_AUDIT.md](GAMES_AUDIT.md) for the requirement-by-requirement status and the remaining blockers.
 

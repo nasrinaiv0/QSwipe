@@ -112,14 +112,14 @@ export function createFighter(h: { scope(): string; onFinish(text: string): void
         <span class="tf-charge" role="meter" aria-label="Special charge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${me.charge}"><span id="tf-charge" style="transform:scaleX(${me.charge / 100})"></span></span>
         <button class="btn sm tf-special" type="button" data-action="tf-special" id="tf-special" ${me.charge < F.SPECIAL_COST ? 'disabled' : ''}>${icon('flame')}Special</button>
       </div>
-      <div class="tf-block" id="tf-block" hidden><b>Block!</b> Type <kbd id="tf-block-word"></kbd><span class="tf-block-bar"><span id="tf-block-bar"></span></span></div>
+      <div class="tf-block" id="tf-block" role="alert" hidden><b>Block!</b> Type <kbd id="tf-block-word"></kbd><span class="tf-block-bar"><span id="tf-block-bar"></span></span></div>
       ${pad.html('Type the words to attack. Enter fires your special.')}
       <div class="tr-tools"><button class="btn sm ghost" type="button" data-action="tr-sound" aria-pressed="${S.settings().sound}">${icon('volume')}${S.settings().sound ? 'Sound on' : 'Sound off'}</button><button class="btn sm ghost" type="button" data-action="tf-quit">Leave fight</button></div>`;
   }
 
   function results(): string {
     const f = st.fight!, me = you()!, won = st.winner === me.team, ranked = F.standings(f, st.winner), s = st.final;
-    return `<div class="tf-results">
+    return `<div class="tf-results" tabindex="-1" data-autofocus aria-label="Results">
       <span class="tf-results-art ${won ? 'win' : 'lose'}">${fighterSvg(me.style)}</span>
       <h2>${st.winner < 0 ? 'Draw' : won ? 'Victory' : 'Defeat'}</h2>
       <p class="muted small">${f.results.map((w, i) => `R${i + 1} ${w < 0 ? 'draw' : w === me.team ? 'won' : 'lost'}`).join(' · ')}</p>
@@ -268,10 +268,15 @@ export function createFighter(h: { scope(): string; onFinish(text: string): void
   }
   const clearBlockWord = () => document.querySelectorAll('#tr-words .tw.block').forEach(el => el.classList.remove('block'));
 
+  /** What sync() last drew; it runs every frame but touches the DOM only when a meter, target or KO changed. */
+  let synced = '';
   /** Updates HP bars, combo, charge and the clock without re-rendering. */
   function sync() {
     const f = st.fight, me = you();
     if (!f || !me) return;
+    const key = `${f.fighters.map(x => `${x.hp},${+x.ko}`).join(';')}|${me.target}|${me.combo}|${me.charge}`;
+    if (key === synced) return;
+    synced = key;
     for (const x of f.fighters) {
       const card = $(`#tf-${x.id}`), bar = card?.querySelector<HTMLElement>('.tf-hp span'), hp = Math.round((100 * x.hp) / f.hp);
       if (bar) { bar.style.transform = `scaleX(${hp / 100})`; bar.parentElement!.setAttribute('aria-valuenow', String(hp)); bar.parentElement!.classList.toggle('low', hp <= 25); }
@@ -301,6 +306,7 @@ export function createFighter(h: { scope(): string; onFinish(text: string): void
   }
 
   function mount(root: ParentNode) {
+    synced = '';
     if ((st.phase === 'run' || st.phase === 'break') && st.test) {
       document.body.classList.add('typing-focus');
       pad.mount(root);

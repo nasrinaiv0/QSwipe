@@ -1,8 +1,9 @@
 /** Color Rush board: computer opponents, draw and discard piles, your hand, colour picker, "last card" calls and catches. */
 import { bus } from '../bus';
+import { cfg } from '../core/catalog';
 import { rollIndex } from '../core/games';
 import {
-  botChoice, call, canCall, cardLabel, catchable, catchPlayer, drawTurn, MAX_PLAYERS, newRush, pass, play, playable, RUSH_COLORS, top,
+  botChoice, call, canCall, cardLabel, catchable, catchPlayer, drawTurn, HAND_SIZE, MAX_PLAYERS, newRush, pass, play, playable, RUSH_COLORS, top,
   type RushCard, type RushColor, type RushEvent, type RushState,
 } from '../core/rush';
 import type { Person } from '../core/types';
@@ -200,7 +201,7 @@ export function createRush(h: RushHooks) {
   function start() {
     if (!h.active()) return;
     stop();
-    r.s = newRush([S.me().name, ...opponents()].slice(0, MAX_PLAYERS));
+    r.s = newRush([S.me().name, ...opponents()].slice(0, MAX_PLAYERS), undefined, cfg<number>('rush', 'hand', HAND_SIZE));
     r.phase = 'play'; r.picking = null; r.msg = ''; r.deal = true; r.bump = -1; r.hit = -1;
     bus.refresh();
     schedule();

@@ -8,11 +8,13 @@
  *   compared with your best and your recent form. Enter dashes past one word.
  */
 import { bus } from '../bus';
+import { cfg, gameById } from '../core/catalog';
 import * as T from '../core/typing';
 import * as S from '../state/store';
 import { CRITTERS, CRITTER_META, critterSvg, type Critter } from '../ui/critters';
 import { $, $$, confetti, esc, firstName, hideTooltip, icon, reducedMotion, showTooltip, sound } from '../ui/kit';
 import { mascot, type Mood } from '../ui/mascot';
+import { trackSpans, type TrackSpans } from '../ui/track-span';
 import { countdown, createPad, fmtClock as fmt, toggleSound } from '../ui/typing-pad';
 
 export type TypingPreset = 'classic' | 'ghost';
@@ -25,7 +27,9 @@ interface Racer extends Player { kind: Kind; samples: number[]; wpm: number; acc
 const MINUTES: [T.Duration, string][] = [[60, '1 min'], [180, '3 min'], [300, '5 min'], [600, '10 min']];
 const PACERS = [40, 60, 80] as const;
 const PACER_CRITTERS: Critter[] = ['penguin', 'bear', 'bunny'];
-const MAX_LOCAL_PLAYERS = 4;
+const MAX_LOCAL_PLAYERS = gameById('type')?.players.max ?? 4;
+/** The catalog's default test length, if it is one of the offered durations. */
+const startSecs = (id: 'type' | 'ghost'): T.Duration => { const v = cfg<number>(id, 'seconds', 60); return (T.DURATIONS as readonly number[]).includes(v) ? (v as T.Duration) : 60; };
 const ago = (at: number) => {
   const m = Math.round((Date.now() - at) / 60000);
   return m < 1 ? 'now' : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
@@ -34,13 +38,13 @@ const ago = (at: number) => {
 export function createTyping(h: TypingHooks) {
   const ghostMode = h.preset === 'ghost';
   const st = {
-    phase: 'setup' as Phase, mode: 'solo' as 'solo' | 'multi', secs: 60 as T.Duration, punct: false, diff: 'normal' as T.Difficulty,
+    phase: 'setup' as Phase, mode: 'solo' as 'solo' | 'multi', secs: startSecs(ghostMode ? 'ghost' : 'type'), punct: false, diff: 'normal' as T.Difficulty,
     pacers: [] as number[], ghost: true, me: 'chick' as Critter, players: [] as Player[],
     racers: [] as Racer[], turn: 0, test: null as T.TypingTest | null,
     start: 0, raf: 0, timers: [] as number[], counting: false, lastSec: -1, lastStat: 0,
     prog: [] as number[], moved: [] as number[], final: null as T.TypingStats | null, pb: false, scope: '',
   };
-  const els = { roads: [] as HTMLElement[], critters: [] as HTMLElement[], rank: null as HTMLElement | null };
+  const els = { roads: [] as HTMLElement[], critters: [] as HTMLElement[], rank: null as HTMLElement | null, spans: null as TrackSpans | null };
   const pad = createPad({
     test: () => st.test,
     live: () => st.phase === 'run' && !st.counting && !!st.start && performance.now() - st.start < (st.test?.durationMs ?? 0),
@@ -53,6 +57,8 @@ export function createTyping(h: TypingHooks) {
   const stopLoop = () => { cancelAnimationFrame(st.raf); st.raf = 0; st.timers.forEach(clearTimeout); st.timers = []; };
   const stop = () => {
     stopLoop();
+    els.spans?.disconnect();
+    els.spans = null;
     document.body.classList.remove('typing-focus');
     // Leaving mid-test abandons it; the next visit starts cleanly instead of resuming a clock that kept running.
     if (st.phase === 'run') st.phase = st.mode === 'multi' ? 'ready' : 'setup';
@@ -184,7 +190,7 @@ export function createTyping(h: TypingHooks) {
       const place = [...st.racers].sort((a, c) => (c.samples.at(-1) ?? 0) - (a.samples.at(-1) ?? 0)).indexOf(you) + 1;
       const avg = T.recentAverage(S.typingHistory().slice(1), runMode());
       const beaten = st.racers.filter(r => r.kind !== 'you' && (r.samples.at(-1) ?? 0) < (you.samples.at(-1) ?? 0)).map(r => r.name);
-      return `<div class="tr-results">${mascot(mood, { size: 72 })}
+      return `<div class="tr-results" tabindex="-1" data-autofocus aria-label="Results">${mascot(mood, { size: 72 })}
         <div class="tr-big"><b class="num">${f.wpm}</b><span>wpm</span></div>
         <div class="tr-badges">${st.pb ? '<span class="pill good">New personal best</span>' : b ? `<span class="pill">Best ${b.wpm} wpm</span>` : ''}
           ${avg !== null ? `<span class="pill ${f.wpm >= avg ? 'good' : ''}">${f.wpm >= avg ? '+' : ''}${f.wpm - avg} vs recent</span>` : ''}
@@ -196,7 +202,7 @@ export function createTyping(h: TypingHooks) {
         ${historyList()}</div>`;
     }
     const ranked = [...st.racers].sort((a, b) => b.wpm - a.wpm || b.acc - a.acc);
-    return `<div class="tr-results">
+    return `<div class="tr-results" tabindex="-1" data-autofocus aria-label="Results">
       <div class="podium tr-podium">${ranked.slice(0, 3).map((r, k) => `<div class="step p${k + 1}"><span class="critter ${k === 0 ? 'cheer' : 'idle'}">${critterSvg(r.critter)}</span><strong>${esc(r.name)}</strong><div class="block">${k + 1}</div></div>`).join('')}</div>
       <div class="tr-table">${ranked.map((r, k) => `<div class="tr-trow"><span class="tr-place">${k + 1}</span><span class="critter idle sm">${critterSvg(r.critter)}</span><span class="grow truncate">${esc(r.name)}</span><b class="num">${r.wpm}</b><small>wpm</small><span class="muted num">${r.acc}%</span><span class="muted num">${r.errors} err</span></div>`).join('')}</div>
       ${track()}
@@ -309,7 +315,7 @@ export function createTyping(h: TypingHooks) {
       st.prog[i] = p;
       if (p > prev + 0.01) st.moved[i] = performance.now();
       if (!cr || !road) return;
-      const span = road.clientWidth - cr.offsetWidth - 18;
+      const span = els.spans?.get(i) ?? 0;
       cr.style.transform = `translateX(${Math.round(Math.min(1, p / g) * span)}px)`;
       cr.classList.toggle('run', performance.now() - st.moved[i]! < 450);
     });
@@ -362,6 +368,8 @@ export function createTyping(h: TypingHooks) {
     els.roads = $$<HTMLElement>('.tr-road', root as HTMLElement);
     els.critters = $$<HTMLElement>('.tr-road .critter', root as HTMLElement);
     els.rank = root.querySelector<HTMLElement>('#tr-rank');
+    els.spans?.disconnect();
+    els.spans = els.roads.length ? trackSpans(els.roads, els.critters, 18) : null;
     $$<HTMLSelectElement>('[data-tr-character]', root as HTMLElement).forEach(select => {
       select.addEventListener('change', () => {
         const player = st.players[Number(select.dataset.trCharacter)], critter = select.value as Critter;

@@ -10,6 +10,7 @@ import * as T from '../core/typing';
 import * as R from '../core/typing-racer';
 import * as S from '../state/store';
 import { carSvg } from '../ui/game-art';
+import { trackSpans, type TrackSpans } from '../ui/track-span';
 import { $, confetti, esc, haptic, icon, reducedMotion, sound } from '../ui/kit';
 import { countdown, createPad, fmtClock } from '../ui/typing-pad';
 
@@ -28,11 +29,11 @@ export function createRacer(h: { scope(): string; onFinish(text: string): void }
     race: null as R.Race | null, test: null as T.TypingTest | null, start: 0, last: 0, raf: 0, timers: [] as number[],
     counting: false, scope: '', final: null as T.TypingStats | null, doneAt: 0, othersAt: 0, rank: 0, reach: 0,
   };
-  const els = { cars: [] as HTMLElement[], lane: 0 };
+  const els = { cars: [] as HTMLElement[], lane: 0, spans: null as TrackSpans | null };
   const me = () => st.race?.cars[0];
   const clock = () => (st.start ? performance.now() - st.start : 0);
   const stopLoop = () => { cancelAnimationFrame(st.raf); st.raf = 0; st.timers.forEach(clearTimeout); st.timers = []; };
-  const stop = () => { stopLoop(); document.body.classList.remove('typing-focus'); if (st.phase === 'run') st.phase = 'setup'; };
+  const stop = () => { stopLoop(); els.spans?.disconnect(); els.spans = null; document.body.classList.remove('typing-focus'); if (st.phase === 'run') st.phase = 'setup'; };
   const busy = () => st.phase === 'run';
 
   const pad = createPad({
@@ -115,7 +116,7 @@ export function createRacer(h: { scope(): string; onFinish(text: string): void }
 
   function results(): string {
     const r = st.race!, order = R.ranking(r), mine = order.findIndex(c => c.id === 'c0') + 1, s = st.final;
-    return `<div class="rc-results">
+    return `<div class="rc-results" tabindex="-1" data-autofocus aria-label="Results">
       <div class="podium tr-podium">${order.slice(0, 3).map((c, k) => `<div class="step p${k + 1}"><span class="rc-podium-car">${carSvg(c.model, c.color)}</span><strong class="truncate">${esc(c.name)}</strong><div class="block">${k + 1}</div></div>`).join('')}</div>
       <h2>${mine === 1 ? 'You win!' : `You finished ${ordinal(mine)}`}</h2>
       ${s ? `<dl class="tr-facts"><div><dt>WPM</dt><dd>${s.wpm}</dd></div><div><dt>Accuracy</dt><dd>${s.accuracy}%</dd></div><div><dt>Time</dt><dd>${me()!.finish !== null ? fmtTime(me()!.finish!) : 'DNF'}</dd></div><div><dt>Errors</dt><dd>${s.errors}</dd></div><div><dt>Best combo</dt><dd>${s.bestCombo}</dd></div><div><dt>Words</dt><dd>${s.correctWords}</dd></div></dl>` : ''}
@@ -223,7 +224,7 @@ export function createRacer(h: { scope(): string; onFinish(text: string): void }
     r.cars.forEach((c, i) => {
       const el = els.cars[i];
       if (!el) return;
-      const road = el.parentElement!, span = road.clientWidth - el.offsetWidth - 6;
+      const span = els.spans?.get(i) ?? 0;
       el.style.transform = `translateX(${(Math.min(1, c.distance / r.length) * span).toFixed(1)}px)`;
       el.classList.toggle('moving', c.finish === null && c.distance > 0 && !R.stalled(c, at));
       el.classList.toggle('boosting', R.boosted(c, at));
@@ -257,6 +258,8 @@ export function createRacer(h: { scope(): string; onFinish(text: string): void }
 
   function mount(root: ParentNode) {
     els.cars = [...root.querySelectorAll<HTMLElement>('.rc-car')];
+    els.spans?.disconnect();
+    els.spans = els.cars.length ? trackSpans(els.cars.map(c => c.parentElement!), els.cars, 6) : null;
     if (st.phase === 'run' && st.test) {
       document.body.classList.add('typing-focus');
       pad.mount(root);

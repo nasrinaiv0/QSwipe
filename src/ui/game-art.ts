@@ -4,6 +4,7 @@
  */
 import { STYLES } from '../core/typing-fighter';
 import type { CarModel } from '../core/typing-racer';
+import { esc } from './kit';
 
 const TRIMS: Record<string, string> = {
   // A small signature detail per fighter, drawn in the trim colour.
@@ -20,7 +21,7 @@ const TRIMS: Record<string, string> = {
 /** A fighter by style id. `flip` faces it left (for the opponents' side). */
 export function fighterSvg(style: string, o: { flip?: boolean; label?: string } = {}): string {
   const s = STYLES.find(x => x.id === style) ?? STYLES[0]!;
-  return `<svg class="fx-svg" viewBox="0 0 80 96" ${o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"'} style="--fx:${s.color};--fx-trim:${s.trim}">
+  return `<svg class="fx-svg" viewBox="0 0 80 96" ${o.label ? `role="img" aria-label="${esc(o.label)}"` : 'aria-hidden="true"'} style="--fx:${s.color};--fx-trim:${s.trim}">
     <g ${o.flip ? 'transform="translate(80 0) scale(-1 1)"' : ''}>
     <ellipse class="fx-shadow" cx="40" cy="91" rx="20" ry="3.5"/>
     <g class="fx-legs"><rect x="29" y="70" width="8" height="18" rx="4"/><rect x="43" y="70" width="8" height="18" rx="4"/></g>

@@ -567,6 +567,7 @@ export function setGameEntries(text: string) { ws().gameEntries = text.slice(0, 
 export function setTriviaBest(pct: number) { if (pct > data.triviaBest) { data.triviaBest = pct; persist(); } }
 /** Saves a typing result if it beats the stored best for that test length; returns true for a new personal best. */
 export function setTypingBest(seconds: number, rec: import('../core/typing').TypingRecord): boolean {
+  if (session.previewId) return false;
   const key = String(seconds) as `${import('../core/typing').Duration}`, prev = data.typing[key];
   if (prev && prev.wpm >= rec.wpm) return false;
   data.typing[key] = rec;
@@ -584,6 +585,7 @@ export const typingHistory = () => data.typingHistory ?? [];
 export const gameBest = (key: string) => data.gameBests?.[key] ?? 0;
 /** Stores a game record when it improves on the saved one; `lower` marks records where smaller is better. Returns true for a new record. */
 export function setGameBest(key: string, value: number, lower = false): boolean {
+  if (session.previewId) return false;
   const prev = data.gameBests?.[key];
   if (!Number.isInteger(value) || value < 0 || (prev !== undefined && (lower ? value >= prev : value <= prev))) return false;
   data.gameBests = { ...(data.gameBests ?? {}), [key]: value };

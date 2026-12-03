@@ -2,7 +2,12 @@ const $=s=>document.querySelector(s);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const svg=(tag,attrs={})=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;};
 const stage=$('#stage'),connection=$('#connection'),message=$('#message');
-let typing={roundId:'',typed:[]},typingTimer=0,typingHold=0;
+let typing={roundId:'',typed:[]},typingTimer=0,typingHold=0,typingSentAt=0,typingFlush=0,lastSync=0;
+// Finished words go to the server at most once per TYPING_SEND_MS (sooner for a full batch or the last word), and a
+// response that arrived within POLL_SKIP_MS stands in for the next poll, so a racer costs about one request a second.
+const TYPING_SEND_MS=1000,POLL_SKIP_MS=900;
+// A tap made while a background poll is in flight waits here and is sent when the poll returns, instead of being dropped.
+let queued=null;
 let state=null,credential=null,busy=false,available=false,epoch=0,clockOffset=0,raf=0,interval=0,visual=null,renderedKey='',stageKey='',requestAction=null,pendingFlip=null;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const colors=['#187953','#df9f2d','#397cb5','#cb7456','#8065b6','#369a91','#be5876','#6c7a39'];
@@ -27,10 +32,11 @@ const now=()=>Date.now()+clockOffset;
 const name=id=>state?.players.find(x=>x.id===id)?.name??'Player';
 const safeErrors={HOST_MUST_CLOSE:'The host can close the room for everyone.',STROKE_UNAVAILABLE:'Drawing changed or the stroke limit was reached.',INVALID_QUESTION:'Enter a question and four different answers.',LOBBY_CHANGED:'Room changed; try again after synchronization.',GUESS_UNAVAILABLE:'Wait a moment or check whether this round has ended.',PROFILE_DENIED:'Player profile is unavailable. Forget it and create a new one.',BINGO_UNAVAILABLE:'Only mark a called number on your own board.',PROFILE_LIMIT:'Player profile capacity reached.',TOURNAMENT_UNAVAILABLE:'The room changed or a tournament is already active. Wait for synchronization and try again.',CARD_UNAVAILABLE:'That card is no longer available. Wait for the board to refresh.',SKIN_UNAVAILABLE:'Choose a skin while in the lobby.',ROOM_STORE_UNAVAILABLE:'Room storage is temporarily unavailable. Reconnecting…',INVALID_PLAYER:'Use a display name of 1–24 characters.',INVITE_EXPIRED:'Invitation expired or not found.',ROOM_NOT_JOINABLE:'Room is full or a game is in progress.',NAME_TAKEN:'Choose a different display name.',HOST_ONLY:'Only the host can do that.',CANNOT_START:'The room changed. Wait for the latest state.',QUESTION_CLOSED:'This question has closed.',ALREADY_ANSWERED:'Your answer is already recorded.',ROOM_LIMIT:'The staging room limit has been reached.',SLOW_DOWN:'Too many requests. Try again shortly.',TOO_FAST:'That was faster than anyone types. Your words are re-sent at a human pace.',TYPING_CLOSED:'The race moved on. Your progress resyncs automatically.'};
 function syncControls(){
- for(const b of document.querySelectorAll('#profile-create button,#profile-content button'))b.disabled=busy||profileBusy||!available||b.dataset.locked==='true';for(const b of document.querySelectorAll('#entry button'))b.disabled=busy||profileBusy||!!resumeId||(!b.closest('.entry-selector')&&!available)||b.dataset.locked==='true';for(const b of document.querySelectorAll('#room button')){if(b.id==='exit')b.disabled=busy;else if(b.classList.contains('memory-card'))b.disabled=!!pendingFlip||(busy&&requestAction!=='state')||b.dataset.locked==='true';else b.disabled=busy||b.dataset.locked==='true';}}
-function reset(text){epoch++;typing={roundId:'',typed:[]};drawActive=false;pendingStroke=null;pendingFlip=null;requestAction=null;stageKey='';keyboardRound='';forgetSession();resumeId=null;state=null;credential=null;busy=false;renderedKey='';stopVisual();visual=null;$('#room').hidden=true;$('#profile-room').open=false;$('#skin-panel').open=false;$('#season-panel').open=false;$('#room-notice').hidden=true;$('#profile-room-content').replaceChildren();lastProfileKey='';lastBoardKey='';$('#entry').hidden=false;$('#qr').replaceChildren();$('#code').textContent='';stage.replaceChildren();$('#players').replaceChildren();$('#teams').replaceChildren();say(text);syncControls();if(profileSecret&&available)loadProfile();}
+ for(const b of document.querySelectorAll('#profile-create button,#profile-content button'))b.disabled=busy||profileBusy||!available||b.dataset.locked==='true';for(const b of document.querySelectorAll('#entry button'))b.disabled=busy||profileBusy||!!resumeId||(!b.closest('.entry-selector')&&!available)||b.dataset.locked==='true';const blocking=(busy&&requestAction!=='state')||!!queued;for(const b of document.querySelectorAll('#room button')){if(b.id==='exit')b.disabled=blocking;else if(b.classList.contains('memory-card'))b.disabled=!!pendingFlip||blocking||b.dataset.locked==='true';else b.disabled=blocking||b.dataset.locked==='true';}}
+function reset(text){epoch++;queued=null;typing={roundId:'',typed:[]};drawActive=false;pendingStroke=null;pendingFlip=null;requestAction=null;stageKey='';keyboardRound='';forgetSession();resumeId=null;state=null;credential=null;busy=false;renderedKey='';stopVisual();visual=null;$('#room').hidden=true;$('#profile-room').open=false;$('#skin-panel').open=false;$('#season-panel').open=false;$('#room-notice').hidden=true;$('#profile-room-content').replaceChildren();lastProfileKey='';lastBoardKey='';$('#entry').hidden=false;$('#qr').replaceChildren();$('#code').textContent='';stage.replaceChildren();$('#players').replaceChildren();$('#teams').replaceChildren();say(text);syncControls();if(profileSecret&&available)loadProfile();}
 async function send(body,auth=credential){
- if(busy||!available)return;
+ if(!available)return;
+ if(busy){if(requestAction==='state'&&body.action!=='state'&&!queued){queued={body,epoch};syncControls();}return;}
  const e=epoch,started=Date.now();requestAction=body.action;busy=true;syncControls();
  try{
   const res=await fetch('/api/rooms/command',{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000),headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body)});
@@ -42,12 +48,12 @@ async function send(body,auth=credential){
   if(!data.state||typeof data.state.serverNow!=='number')throw Error('ROOM_UNAVAILABLE');
   if(data.credential)credential=data.credential;
   clockOffset=data.state.serverNow-Math.round((started+Date.now())/2);
-  state=data.state;resumeId=state.roomId;saveSession();connected('Live · connected');
+  state=data.state;lastSync=Date.now();resumeId=state.roomId;saveSession();connected('Live · connected');
   if(body.action!=='state')say('');
   $('#room-notice').textContent=state.notice??'';$('#room-notice').hidden=!state.notice;
   render();
  }catch(err){if(body.action==='typing_words'){typingHold=Date.now()+1200;if(e===epoch&&['TOO_FAST','TYPING_CLOSED'].includes(err.message)){say(safeErrors[err.message]);return;}}if(e===epoch){connected('Connection interrupted');say(safeErrors[err.message]??'Connection interrupted. Reconnecting to the saved room; check the server state before retrying.');}}
- finally{if(e===epoch){busy=false;requestAction=null;syncControls();flushStroke();flushFlip();flushTyping();}}
+ finally{if(e===epoch){busy=false;requestAction=null;const next=queued;queued=null;if(next?.epoch===epoch&&state)send(next.body);else{syncControls();flushStroke();flushFlip();flushTyping();}}}
 }
 const cmd=(action,rest={})=>state&&send({action,roomId:state.roomId,...rest});
 function eligibleFlip(p){const q=state?.round;return state?.roomId===p.roomId&&state.phase==='playing'&&q?.game==='memory'&&q.id===p.roundId&&q.turn===p.turn&&!q.locked&&!q.complete&&q.cards[p.card]===null;}
@@ -219,7 +225,10 @@ function markTyping(q,value){
 function flushTyping(){
  const q=state?.round;if(!q||q.game!=='typing'||state.phase!=='playing'||q.id!==typing.roundId||busy||!available||now()<q.startsAt||Date.now()<typingHold)return;
  const from=q.mine?.done??0,batch=typing.typed.slice(from,from+TYPING_BATCH);
- if(batch.length&&!batch.includes(null))cmd('typing_words',{roundId:q.id,from,words:batch});
+ if(!batch.length||batch.includes(null))return;
+ const wait=typingSentAt+TYPING_SEND_MS-Date.now();
+ if(wait>0&&batch.length<TYPING_BATCH&&from+batch.length<q.words.length){if(!typingFlush)typingFlush=setTimeout(()=>{typingFlush=0;flushTyping();},wait);return;}
+ clearTimeout(typingFlush);typingFlush=0;typingSentAt=Date.now();cmd('typing_words',{roundId:q.id,from,words:batch});
 }
 function typingClock(q){
  clearInterval(typingTimer);
@@ -290,15 +299,15 @@ function renderStage(){
   if(s.phase==='reveal'&&s.host)stage.append(control('Next question',()=>cmd('next',{roundId:q.id,index:q.index}),'stage-action'));
  }
  if(s.phase==='finished'){
-  stage.append(el('div',q.game==='custom_trivia'?'Custom trivia complete · practice only':q.game==='drawing'?(q.winner?'Draw & guess! '+name(q.winner)+' guessed correctly':'Drawing complete · time up'):q.game==='trivia'?'Trivia complete · scores updated':q.game==='memory'?'Memory match complete · scores updated':q.game==='charades'?(q.winner?'Charades! '+name(q.winner)+' guessed correctly':'Charades complete · time up'):q.game==='bingo'?(q.winner?'Bingo! '+name(q.winner)+' wins!':'Bingo complete · no winner'):q.game==='typing'?'🏆 '+name(q.order[0])+' wins the typing race!':'🏆 '+name(q.winner)+' wins!','result'));
-  if(q.game==='race'||q.game==='typing'){const podium=el('div',undefined,'podium');for(const [i,id] of q.order.slice(0,3).entries()){const p=el('div',undefined,'podium-step');p.append(el('strong',String(i+1)),el('span',name(id)));podium.append(p);}stage.append(podium);}
+  stage.append(el('div',q.game==='custom_trivia'?'Custom trivia complete · practice only':q.game==='drawing'?(q.winner?'Draw & guess! '+name(q.winner)+' guessed correctly':'Drawing complete · time up'):q.game==='trivia'?'Trivia complete · scores updated':q.game==='memory'?'Memory match complete · scores updated':q.game==='charades'?(q.winner?'Charades! '+name(q.winner)+' guessed correctly':'Charades complete · time up'):q.game==='bingo'?(q.winner?'Bingo! '+name(q.winner)+' wins!':'Bingo complete · no winner'):q.game==='typing'?(q.order.length?'🏆 '+name(q.order[0])+' wins the typing race!':'Typing race over · nobody typed a correct word'):'🏆 '+name(q.winner)+' wins!','result'));
+  if((q.game==='race'||q.game==='typing')&&q.order?.length){const podium=el('div',undefined,'podium');for(const [i,id] of q.order.slice(0,3).entries()){const p=el('div',undefined,'podium-step');p.append(el('strong',String(i+1)),el('span',name(id)));podium.append(p);}stage.append(podium);}
   if(s.host)stage.append(control('Back to lobby',()=>cmd('lobby',{version:state.version}),'stage-action'));
  }
  if(s.phase==='reveal'&&!s.host)stage.append(el('p','Waiting for the host to continue.','muted'));
  animate();
 }
 function stopVisual(){
- clearInterval(typingTimer);typingTimer=0;
+ clearInterval(typingTimer);typingTimer=0;clearTimeout(typingFlush);typingFlush=0;
  if(raf)cancelAnimationFrame(raf);raf=0;stage.classList.remove('motion-running');
 }
 function animate(){
@@ -364,9 +373,9 @@ const invite=/^#join=([a-f0-9]{32})$/.exec(location.hash)?.[1];
 const savedAtEntry=readSession();if(savedAtEntry){credential=savedAtEntry.credential;resumeId=savedAtEntry.roomId;}
 if(invite){entryMode('join');$('#join input[name=invite]').value=invite;history.replaceState(null,'',location.pathname);if(!savedAtEntry)$('#join input[name=name]').focus();}
 async function health(){if(healthBusy)return;healthBusy=true;lastHealth=Date.now();try{const res=await fetch('/api/rooms/health',{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3000)});const d=await res.json();if(!res.ok||d.available!==true)throw Error();available=true;connected('Staging room service');say('');}catch{available=false;connected('Preview only');say('Room service is unavailable in this preview.');}healthBusy=false;syncControls();if(available&&profileSecret)await loadProfile();if(available&&resumeId&&credential&&!state)await send({action:'state',roomId:resumeId});}
-interval=setInterval(()=>{if(!busy&&!drawActive&&!pendingStroke&&!pendingFlip&&!document.hidden){if(state)cmd('state');else if(resumeId&&available)send({action:'state',roomId:resumeId});else if(!available&&Date.now()-lastHealth>5000)health();}},1000);
+interval=setInterval(()=>{if(!busy&&!drawActive&&!pendingStroke&&!pendingFlip&&!document.hidden){if(state){if(Date.now()-lastSync>=POLL_SKIP_MS)cmd('state');}else if(resumeId&&available)send({action:'state',roomId:resumeId});else if(!available&&Date.now()-lastHealth>5000)health();}},1000);
 document.addEventListener('visibilitychange',()=>{document.documentElement.classList.toggle('motion-paused',document.hidden);if(document.hidden)stopVisual();else if(state){if(!drawActive)cmd('state');animate();}});
 motion.addEventListener('change',()=>animate());
-window.addEventListener('pagehide',()=>{clearInterval(interval);epoch++;drawActive=false;pendingStroke=null;pendingFlip=null;requestAction=null;stopVisual();credential=null;state=null;});
+window.addEventListener('pagehide',()=>{clearInterval(interval);epoch++;queued=null;drawActive=false;pendingStroke=null;pendingFlip=null;requestAction=null;stopVisual();credential=null;state=null;});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 drawEntryProfile();health();

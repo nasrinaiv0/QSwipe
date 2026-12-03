@@ -123,9 +123,14 @@ Online, the live typing race puts cars in lanes for 2–12 players. Nitro and da
 
 **Live typing race.** The server is `lib/rooms/typing.mjs`; the client lives in `public/rooms`.
 - The server chooses one passage for everyone and runs a 3 s countdown.
-- Players send finished words in order, in batches of up to 12, one request at a time. The server marks each word right or wrong and measures wpm on its own clock.
-- Placings, points (30/20/10, +5 for finishing, +5 at 95% accuracy) and wins are all decided on the server.
-- A retried batch counts once. Out-of-order or late words are refused, and so is any progress faster than 250 wpm (`TOO_FAST`); the client waits 1.2 s and re-sends.
+- Players send finished words in order, in batches of up to 12, about once a second. The server marks each word right or wrong and measures wpm on its own clock.
+- Only correct words score.
+  - Placings go to those with at least one correct word.
+  - A finish ranks by time and earns its bonus only with at least 90% of the passage correct, so junk words that reach the end win nothing.
+  - Points: 30/20/10, +5 for an accurate finish, +5 at 95% accuracy. Wins are decided on the server too.
+- A retried batch counts once. Out-of-order, late, empty or whitespace words are refused.
+- Progress faster than 250 wpm is refused (`TOO_FAST`), measured on the longer of the typed and the expected word; the client waits 1.2 s and re-sends.
+- A racer costs about one request a second: words are batched and a fresh response stands in for the next poll (measured 0.96/s, down from 3.21/s).
 - Paste and drop are blocked in the input.
 - The race ends when every seated typist finishes, or at 2 minutes. Players who left are not waited for.
 
@@ -155,7 +160,9 @@ Online, the live typing race puts cars in lanes for 2–12 players. Nitro and da
 - Keyboard shortcuts in games: Enter, Shift+Enter, 1–4 and Space.
 - Large touch targets.
 - No gradients; the race flag uses a dotted rule.
-- On-demand loading of Play for low-end devices.
+- On-demand loading of Play for low-end devices. A failed background prefetch stays silent; a second failed retry offers a full reload (a new deploy renames the chunk).
+- Keyboard: Enter and Space on a focused control always reach it; arrow keys move through radio groups; a finished run moves focus to its results.
+- Live rooms: a tap made while a background poll is in flight is queued and sent when the poll returns, instead of being dropped by controls disabled for the poll.
 
 ## Test evidence (this branch, local, Chromium 1243 headless)
 | Check | Result |
@@ -170,7 +177,41 @@ Online, the live typing race puts cars in lanes for 2–12 players. Nitro and da
 | Manual drive of all 15 games at 390, 1280 and 390 dark | no page errors and no horizontal overflow. CI uploads the suite screenshots as `qswipe-typing-games-previews`, `qswipe-live-typing-previews` and the existing preview artifacts. |
 | Play chunk blocked, then retried | "Games could not load" with a working Try again |
 
-Exact-head CI and the independent review are recorded in the PR.
+### After the first exact-head CI run and the independent review
+
+| Check | Result |
+| --- | --- |
+| Exact-head CI on 344a551 | `check` and `room-postgres` passed. `team-play-browser` failed at `player-collection`: the host's "Close room" tap landed during a poll and was dropped. |
+| `test/browser/room-taps.mjs` (new) | Holds each poll on the server for 450 ms and taps mid-poll. It fails on the old client (the tap never reaches the server) and passes with the queue, 3 of 3 runs. |
+| `test/browser/game-a11y.mjs` (new) | Covers Enter on a focused answer and on the back link, radio arrow keys, focus on results after a run, and memory labels after a miss. It fails on the old code (the back link ignores Enter) and passes now. |
+| `node --test test/live-typing.test.js` | 7 pass. New: junk words reach the end but cannot rank, score or win; empty and whitespace words are refused; a finish counts only at 90% correct. |
+| Vitest | 14 files, 103 tests. The catalog now has to agree with the engine limits: fighters, cars, Color Rush players and hand, challenge questions, memory pairs and typing durations. |
+| Racer frame cost at 320 px, 12 cars (CDP) | 159 layouts/s before, 60 after (one per frame). Track widths are measured on mount and on resize, not every frame. |
+| Live race request rate | 3.21 to 0.96 requests per second per player |
+| All 11 browser suites, `npm run check` | pass |
+
+### Independent review findings and what happened to them
+
+| Finding | Severity | Outcome |
+| --- | --- | --- |
+| Empty or wrong words finish and win the live typing race | blocker | **Fixed.** Correct-only scoring, a 90% finish threshold, empty and whitespace words refused, speed measured on the expected length. Covered by tests. |
+| Per-word store writes, and the per-IP limit for 12 players behind one NAT, in online staging | important | **Reduced.** About one request a second per racer, so 12 racers make about 720 a minute against the 1,500 limit. Per-room storage rows are still blocker 4. |
+| Lone "Player wins" when nobody typed | minor | **Fixed.** "nobody typed a correct word", and no empty podium. |
+| Catalog not the source of player limits; unused keys; Trivia "1–12 players" | minor | **Fixed.** Typing and memory read their limits from the catalog, and a test checks the other engines agree. Unused keys are removed. Labels read "1 player · 12 live". |
+| Per-frame layout reads (racer, critters); fighter meters rewritten every frame | minor | **Fixed.** Cached track spans with a ResizeObserver; the fighter writes only on change. |
+| Lazy-load error latched by the idle prefetch; retry of a renamed chunk | minor | **Fixed.** |
+| Memory cards keep their symbol label; `role="grid"` without cells | minor | **Fixed.** |
+| Enter on a focused answer or link swallowed by the quiz shortcut | minor | **Fixed** for every view. |
+| Focus lost to `<body>` after a run; the block prompt is not announced | minor | **Fixed.** Results take focus; the block banner is `role="alert"`. |
+| Records written while using "Preview as…" | nit | **Fixed.** |
+| Nitro/speed bar transition restarts every frame; bold block word reflows | nit | **Fixed.** |
+| 30 px paint swatches; no arrow keys in radio groups | nit | **Fixed.** 36 px with a 44 px touch pad; arrow keys everywhere. |
+| Unescaped label in the fighter art | nit | **Fixed.** No caller passed a label. |
+| `seg()` and other small helpers duplicated across views | nit | Not changed; behaviour is identical and the helpers are tiny. |
+| Typing pad keeps every word span during a 10-minute test | nit | Not changed; about 1,100 spans at 100 wpm. Recorded as a follow-up. |
+| Typing word lists bundled in the main chunk | nit | Not changed; they are needed for history sanitising at start-up. |
+
+Exact-head CI for the fix commit is recorded in the PR.
 
 ## Remaining blockers and decisions
 1. **Typing Fighter cross-device PvP.** Not built; fights are against CPU opponents on one device. Building it needs a server fight model (HP, blocks and specials ticking on the server) plus a latency budget. The live typing race is the cross-device typing mode for now.
@@ -180,5 +221,5 @@ Exact-head CI and the independent review are recorded in the PR.
 5. **Trivia content.** 122 original questions. An "extensive" bank needs more content with a provenance review.
 6. **"Premium" fighters and arenas.** Read as quality visuals. Adding purchases would need payments, legal review and approval.
 7. **Real devices.** Only Chromium emulation was used. Real iOS Safari and Android Chrome, low-end frame-rate profiling, and VoiceOver/TalkBack are still to do.
-8. **Live typing anti-cheat is plausibility-based.** Order, a 250 wpm cap, no paste, and server timing. A script typing at human speed cannot be told apart from a person.
+8. **Live typing anti-cheat is plausibility-based.** Order, correct-only scoring, a 250 wpm cap, no paste, and server timing. A script typing correct words at human speed cannot be told apart from a person.
 9. **The Q duck illustration** was kept as UI art; confirm, or remove it.

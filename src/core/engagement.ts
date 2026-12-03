@@ -43,10 +43,12 @@ export function challengeQuestion(rand:(n:number)=>number=rollIndex):ChallengeQu
  for(let i=3;i>0;i--){const j=rand(i+1);[options[i],options[j]]=[options[j]!,options[i]!];}
  return {question:a+' + '+b+' = ?',options,answer:options.indexOf(answer)};
 }
+/** Questions each player answers in a team challenge round. */
+export const CHALLENGE_QUESTIONS_EACH=5;
 export interface TeamRound{players:string[];questions:ChallengeQuestion[];answers:number[];turn:number;id:string;day:string}
 export function createTeamRound(players:string[],id:string,day:string,rand:(n:number)=>number=rollIndex):TeamRound{
  if(players.length<2||players.length>8||new Set(players).size!==players.length||!isIsoDate(day))throw Error('Invalid players');
- return {players:[...players],questions:Array.from({length:players.length*5},()=>challengeQuestion(rand)),answers:[],turn:0,id,day};
+ return {players:[...players],questions:Array.from({length:players.length*CHALLENGE_QUESTIONS_EACH},()=>challengeQuestion(rand)),answers:[],turn:0,id,day};
 }
 export function answerTurn(round:TeamRound,index:number):TeamRound{
  if(round.turn>=round.questions.length||!Number.isInteger(index)||index<0||index>3)return round;

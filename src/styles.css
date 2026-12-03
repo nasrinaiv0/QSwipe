@@ -2183,7 +2183,8 @@ body.typing-focus .page-head { display: none; }
 .tf-block kbd { font-family: var(--rounded); font-size: 1.1rem; font-weight: 800; padding: 0 8px; border-radius: 8px; background: var(--surface); color: var(--bad-ink); }
 .tf-block-bar { flex: 1 1 100%; height: 4px; border-radius: 2px; background: rgb(0 0 0 / .08); overflow: hidden; }
 .tf-block-bar > span { display: block; height: 100%; background: var(--bad-ink); transform-origin: left; }
-.tw.block .tl { color: var(--bad-ink); font-weight: 700; }
+/* Colour and underline only: a bolder weight would widen the word and reflow the line mid-fight. */
+.tw.block .tl { color: var(--bad-ink); text-decoration: underline 2px; text-underline-offset: 3px; }
 .tw.block .tl.ok { color: var(--good-ink); }
 .tf-results { display: grid; justify-items: center; gap: var(--gap); width: 100%; }
 .tf-results h2 { font-size: 1.8rem; }
@@ -2203,8 +2204,10 @@ body.typing-focus .page-head { display: none; }
 .rc-model { display: grid; justify-items: center; gap: 2px; padding: 8px 4px 6px; border: 0; border-radius: 14px; background: var(--fill-2); color: var(--ink); font-size: .8rem; font-weight: 600; }
 .rc-model .car-svg { width: 64px; height: auto; }
 .rc-model[aria-checked="true"] { background: var(--accent-tint); box-shadow: inset 0 0 0 1.5px var(--accent); }
-.rc-colors { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.rc-swatch { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .15); transition: transform var(--d2) var(--ease-spring); }
+/* 36px swatches on a 44px pitch; the ::after pad makes each a 44px touch target without overlapping its neighbour. */
+.rc-colors { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.rc-swatch { position: relative; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .15); transition: transform var(--d2) var(--ease-spring); }
+.rc-swatch::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
 .rc-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); transform: scale(1.06); }
 [data-track="city"] { --track-sky: #d6e2ee; --track-road: #4a4f57; --track-mark: #f5f5f5; }
 [data-track="desert"] { --track-sky: #f6dfae; --track-road: #c79a5b; --track-mark: #fff3d6; }
@@ -2253,7 +2256,8 @@ body.typing-focus .page-head { display: none; }
 .rc-gauge { display: grid; align-content: center; gap: 4px; padding: 6px 10px; border-radius: 14px; background: var(--fill-2); text-align: left; }
 .rc-gauge small { font-size: .72rem; color: var(--muted); }
 .rc-bar { display: block; height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; }
-.rc-bar > span { display: block; height: 100%; background: var(--good-ink); transform: scaleX(.2); transform-origin: left; transition: transform 200ms var(--ease-out); }
+/* Written every frame by the race loop, so no transition: one would restart on each write. */
+.rc-bar > span { display: block; height: 100%; background: var(--good-ink); transform: scaleX(.2); transform-origin: left; }
 .rc-bar.nitro > span { background: #ff9f0a; transform: scaleX(0); }
 .rc-bar.nitro.full > span { animation: tr-tick .7s steps(1) infinite; }
 .rc-results { display: grid; justify-items: center; gap: var(--gap); width: 100%; }
@@ -2275,3 +2279,6 @@ body.typing-focus .page-head { display: none; }
 .lazy-view .spinner { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--accent); clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 50%); animation: spin 700ms linear infinite; }
 :root[data-motion="reduce"] .lazy-view .spinner { animation: none; }
 @media (prefers-reduced-motion: reduce) { .lazy-view .spinner { animation: none; } }
+
+/* Results panels take focus programmatically after a run (see refresh in main.ts); no ring on the whole panel. */
+[data-autofocus]:focus { outline: none; }

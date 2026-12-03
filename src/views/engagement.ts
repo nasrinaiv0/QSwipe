@@ -1,5 +1,5 @@
 import {bus} from '../bus';
-import {answerTurn,createTeamRound,leaderboard,milestones,roundScores,points,seasonLabel,type Period,type TeamRound} from '../core/engagement';
+import {answerTurn,CHALLENGE_QUESTIONS_EACH,createTeamRound,leaderboard,milestones,roundScores,points,seasonLabel,type Period,type TeamRound} from '../core/engagement';
 import {isoDate} from '../core/model';
 import * as S from '../state/store';
 import { $$,avatar,esc,icon,toast,confetti,sound } from '../ui/kit';
@@ -18,12 +18,12 @@ export function challengeView(){
  const badges=milestones(mine?.rounds??0,mine?.perfect??0,mine?.points??0);
  let stage='';
  if(!round){
-  stage=`<div class="challenge-intro"><h2>Team challenge</h2><p>Daily challenge · 2–8 players take turns answering five questions each. Points count toward today, the week and the season.</p></div>
+  stage=`<div class="challenge-intro"><h2>Team challenge</h2><p>Daily challenge · 2–8 players take turns answering ${CHALLENGE_QUESTIONS_EACH} questions each. Points count toward today, the week and the season.</p></div>
   <form data-submit="challenge-start"><fieldset class="challenge-players"><legend>Choose players</legend>${players().map((p,i)=>`<label class="challenge-player">${avatar(p,'sm',{round:true})}<span class="grow"><strong>${esc(p.name)}</strong><small>${(S.ws().playScores??[]).some(s=>s.playerId===p.id&&s.day===isoDate())?'Practice only today':'Eligible for points'}</small></span><input type="checkbox" name="challenge-player" value="${esc(p.id)}" ${i<2?'checked':''}></label>`).join('')}</fieldset>
   <button class="btn primary lg block" type="submit" ${players().length<2?'disabled':''}>Start team challenge</button><p class="hint">One scored round per player daily.</p></form>`;
  }else if(round.turn<round.questions.length){
   const q=round.questions[round.turn]!,p=round.players[round.turn%round.players.length]!,n=Math.floor(round.turn/round.players.length)+1;
-  stage=`<div class="challenge-turn" aria-live="polite"><span class="pill good">Round ${n} of 5</span><span class="eyebrow">Pass to ${esc(name(p))}</span><h2>${esc(q.question)}</h2><div class="challenge-progress" role="progressbar" aria-label="Challenge progress" aria-valuemin="0" aria-valuemax="${round.questions.length}" aria-valuenow="${round.turn}"><span style="width:${round.turn/round.questions.length*100}%"></span></div><div class="options challenge-options">${q.options.map((o,i)=>`<button class="option" type="button" data-action="challenge-answer" data-i="${i}" data-turn="${round!.turn}"><span class="key">${i+1}</span>${o}</button>`).join('')}</div><button class="btn ghost" type="button" data-action="challenge-reset">End round</button></div>`;
+  stage=`<div class="challenge-turn" aria-live="polite"><span class="pill good">Round ${n} of ${CHALLENGE_QUESTIONS_EACH}</span><span class="eyebrow">Pass to ${esc(name(p))}</span><h2>${esc(q.question)}</h2><div class="challenge-progress" role="progressbar" aria-label="Challenge progress" aria-valuemin="0" aria-valuemax="${round.questions.length}" aria-valuenow="${round.turn}"><span style="width:${round.turn/round.questions.length*100}%"></span></div><div class="options challenge-options">${q.options.map((o,i)=>`<button class="option" type="button" data-action="challenge-answer" data-i="${i}" data-turn="${round!.turn}"><span class="key">${i+1}</span>${o}</button>`).join('')}</div><button class="btn ghost" type="button" data-action="challenge-reset">End round</button></div>`;
  }else{
   stage=`<div class="challenge-intro"><span class="engage-emblem" aria-hidden="true">★</span><h2>Team round complete!</h2><p role="status">${saved} scored results saved.</p></div><div class="list">${roundScores(round).sort((a,b)=>b.correct-a.correct).map(s=>`<div class="row"><span class="grow"><strong>${esc(name(s.playerId))}</strong><small>${s.correct}/5 correct</small></span><span class="pill good">${points(s)} possible pts</span></div>`).join('')}</div><button class="btn primary block" type="button" data-action="challenge-reset">Play again</button>`;
  }

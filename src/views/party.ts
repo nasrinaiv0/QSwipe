@@ -3,7 +3,7 @@
  * synced boards and guessing are linked from the game header.
  */
 import { bus } from '../bus';
-import { cfg } from '../core/catalog';
+import { cfg, gameById } from '../core/catalog';
 import * as P from '../core/party';
 import * as S from '../state/store';
 import { $, confetti, esc, firstName, haptic, icon, reducedMotion, sound } from '../ui/kit';
@@ -28,8 +28,16 @@ export function createMemoryGame(h: { scope(): string; entries(): string[]; onFi
     return [...new Set(team)].concat(['Player 2', 'Player 3', 'Player 4']).slice(0, st.players).map((n, i) => (st.players === 1 && i === 0 ? 'You' : n));
   };
 
+  /** Turns a card face down again, including what a screen reader announces for it. */
+  function hide(i: number): void {
+    const c = document.querySelector(`.mm-card[data-i="${i}"]`);
+    if (!c || st.game?.matched.includes(i)) return;
+    c.classList.remove('up');
+    c.setAttribute('aria-label', `Card ${i + 1}, face down`);
+  }
+
   function board(g: P.Memory): string {
-    return `<div class="mm-board" role="grid" aria-label="Memory cards">${g.deck.map((v, i) => {
+    return `<div class="mm-board" role="group" aria-label="Memory cards">${g.deck.map((v, i) => {
       const up = P.faceUp(g, i), done = g.matched.includes(i), [sym, color] = SYMBOLS[v]!;
       return `<button class="mm-card ${up ? 'up' : ''} ${done ? 'matched' : ''}" type="button" data-action="mm-flip" data-i="${i}" style="--i:${i};--sym:${color}" aria-label="${up ? sym : `Card ${i + 1}, face down`}" ${done || g.done ? 'disabled' : ''}>
         <span class="mm-inner"><span class="mm-face mm-back"><img src="./brand.svg" alt=""></span><span class="mm-face mm-front">${icon(sym)}</span></span></button>`;
@@ -82,7 +90,7 @@ export function createMemoryGame(h: { scope(): string; entries(): string[]; onFi
   function mount() { if (busy()) { cancelAnimationFrame(st.raf); st.raf = requestAnimationFrame(tick); } }
 
   const actions: Record<string, (el: HTMLElement) => void> = {
-    'mm-players': el => { const v = Number(el.dataset.v); if (v >= 1 && v <= 4) { st.players = v; bus.refresh(); } },
+    'mm-players': el => { const v = Number(el.dataset.v); if (v >= 1 && v <= (gameById('memory')?.players.max ?? 4)) { st.players = v; bus.refresh(); } },
     'mm-start': () => {
       stop();
       st.game = P.createMemory(names(), cfg<number>('memory', 'pairs', 8));
@@ -96,7 +104,7 @@ export function createMemoryGame(h: { scope(): string; entries(): string[]; onFi
       const before = g.open.length === 2 ? [...g.open] : [], res = P.flip(g, Number(el.dataset.i), Date.now());
       if (!res) return;
       // Patch the cards in place so the flip animation runs instead of a full re-render.
-      for (const i of before) document.querySelector(`.mm-card[data-i="${i}"]`)?.classList.remove('up');
+      for (const i of before) hide(i);
       el.classList.add('up');
       el.setAttribute('aria-label', SYMBOLS[g.deck[Number(el.dataset.i)]!]![0]);
       if (res === 'open') { sound.tick(); return; }
@@ -110,7 +118,7 @@ export function createMemoryGame(h: { scope(): string; entries(): string[]; onFi
       if (moves) moves.textContent = `${g.moves} moves`;
       if (res === 'miss') st.timer = window.setTimeout(() => {
         if (st.game !== g || g.open.length !== 2 || Date.now() < g.hideAt) return;
-        for (const i of g.open) document.querySelector(`.mm-card[data-i="${i}"]`)?.classList.remove('up');
+        for (const i of g.open) hide(i);
         g.open = []; g.hideAt = 0;
       }, P.MEMORY_REVEAL_MS + (reducedMotion() ? 0 : 20));
     },
